@@ -72,49 +72,52 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- Top Header: Back Arrow, Centered Title & Subtitle -->
-        <FrameLayout
+        <!-- Top Header: Back Pill, Left-Aligned Title, Quick PiP & Rotate (no dark vignette) -->
+        <LinearLayout
             android:id="@+id/layoutTopBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:background="#99000000"
+            android:background="@android:color/transparent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:paddingTop="16dp"
-            android:paddingBottom="12dp">
+            android:paddingTop="14dp"
+            android:paddingBottom="10dp">
 
-            <!-- Back Button -->
+            <!-- Back Button (Modern Pill) -->
             <ImageView
                 android:id="@+id/btnVlcBack"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:layout_gravity="center_vertical|start"
-                android:padding="8dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_vlc_back"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_vlc_pill"
                 app:tint="#FFFFFF" />
 
-            <!-- Centered 2-line Title & Subtitle -->
+            <!-- Left-aligned Title & Subtitle -->
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="52dp"
-                android:layout_marginEnd="52dp"
-                android:layout_gravity="center"
-                android:orientation="vertical"
-                android:gravity="center">
+                android:layout_weight="1"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tvVlcTitle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
                     android:text="VIDEO TITLE"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp"
+                    android:textSize="14.5sp"
                     android:textStyle="bold"
-                    android:maxLines="2"
+                    android:shadowColor="#99000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="4"
+                    android:maxLines="1"
                     android:ellipsize="end" />
 
                 <TextView
@@ -122,15 +125,85 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:gravity="center"
                     android:text="CLOUD VAULT STREAM"
-                    android:textColor="#CCCCCC"
+                    android:textColor="#CCFFFFFF"
                     android:textSize="11sp"
+                    android:shadowColor="#99000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="3"
                     android:maxLines="1"
                     android:ellipsize="end" />
             </LinearLayout>
 
-        </FrameLayout>
+            <!-- Top-Right Quick PiP -->
+            <ImageView
+                android:id="@+id/btnVlcPip"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="8dp"
+                android:padding="8dp"
+                android:src="@drawable/ic_vlc_pip"
+                android:background="@drawable/bg_vlc_pill"
+                app:tint="#FFFFFF" />
+
+            <!-- Top-Right Quick Rotate -->
+            <ImageView
+                android:id="@+id/btnVlcRotate"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:padding="8dp"
+                android:src="@drawable/ic_vlc_rotate"
+                android:background="@drawable/bg_vlc_pill"
+                app:tint="#FFFFFF" />
+
+        </LinearLayout>
+
+        <!-- Center Floating Transport Controls (Rewind 10s, Play/Pause, Forward 10s) -->
+        <LinearLayout
+            android:id="@+id/layoutCenterControls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <ImageView
+                android:id="@+id/btnVlcRewind"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_vlc_rewind10"
+                android:background="@drawable/bg_vlc_pill"
+                app:tint="#FFFFFF" />
+
+            <FrameLayout
+                android:id="@+id/btnVlcPlayPause"
+                android:layout_width="66dp"
+                android:layout_height="66dp"
+                android:layout_marginStart="28dp"
+                android:layout_marginEnd="28dp"
+                android:background="@drawable/bg_vlc_circle_button">
+
+                <ImageView
+                    android:id="@+id/ivPlayPauseIcon"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_vlc_play"
+                    app:tint="#FFFFFF" />
+            </FrameLayout>
+
+            <ImageView
+                android:id="@+id/btnVlcForward"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_vlc_forward10"
+                android:background="@drawable/bg_vlc_pill"
+                app:tint="#FFFFFF" />
+
+        </LinearLayout>
 
         <!-- Left Floating Lock Capsule Button -->
         <FrameLayout
@@ -150,25 +223,30 @@
                 app:tint="#FFFFFF" />
         </FrameLayout>
 
-        <!-- Bottom Controller Bar -->
+        <!-- Bottom Controller Bar (no dark vignette) -->
         <LinearLayout
             android:id="@+id/layoutBottomBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="#B3000000"
+            android:background="@android:color/transparent"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
             android:paddingTop="8dp"
-            android:paddingBottom="16dp">
+            android:paddingBottom="14dp">
 
-            <!-- Time Row with Orange Seekbar -->
+            <!-- Time Row with Orange Seekbar (Modern Pill Dock) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@drawable/bg_vlc_pill"
                 android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:gravity="center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp">
 
                 <!-- Current Time -->
                 <TextView
@@ -210,19 +288,34 @@
 
             </LinearLayout>
 
-            <!-- Bottom Actions Row: Subtitle, Aspect, Lock, Rewind, Play/Pause, Forward, PIP, More -->
+            <!-- Compact VLC Options Dock: 5 evenly spaced items -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:layout_marginTop="4dp"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_vlc_pill"
                 android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:gravity="center_vertical"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
+                <!-- Lock Button -->
+                <ImageView
+                    android:id="@+id/btnVlcLock"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_vlc_unlock"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:tint="#FFFFFF" />
 
                 <!-- Subtitles / Audio Track Button -->
                 <ImageView
                     android:id="@+id/btnVlcSubtitles"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
                     android:padding="8dp"
                     android:src="@drawable/ic_vlc_subtitles"
                     android:background="?attr/selectableItemBackgroundBorderless"
@@ -231,102 +324,33 @@
                 <!-- Aspect Ratio Cycle Button -->
                 <ImageView
                     android:id="@+id/btnVlcAspect"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
                     android:padding="8dp"
                     android:src="@drawable/ic_vlc_aspect"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     app:tint="#FFFFFF" />
 
-                <!-- Lock Button -->
-                <ImageView
-                    android:id="@+id/btnVlcLock"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="8dp"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_vlc_unlock"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="#FFFFFF" />
-
-                <!-- Spacer -->
-                <View
+                <!-- Playback Speed Quick Pill -->
+                <TextView
+                    android:id="@+id/btnVlcSpeed"
                     android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
-
-                <!-- Rewind 10s Button -->
-                <ImageView
-                    android:id="@+id/btnVlcRewind"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:padding="6dp"
-                    android:src="@drawable/ic_vlc_rewind10"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="#FFFFFF" />
-
-                <!-- Prominent Play/Pause Circle Button -->
-                <FrameLayout
-                    android:id="@+id/btnVlcPlayPause"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
-                    android:layout_marginStart="20dp"
-                    android:layout_marginEnd="20dp"
-                    android:background="@drawable/bg_vlc_circle_button">
-
-                    <ImageView
-                        android:id="@+id/ivPlayPauseIcon"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_vlc_play"
-                        app:tint="#FFFFFF" />
-                </FrameLayout>
-
-                <!-- Forward 10s Button -->
-                <ImageView
-                    android:id="@+id/btnVlcForward"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:padding="6dp"
-                    android:src="@drawable/ic_vlc_forward10"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="#FFFFFF" />
-
-                <!-- Spacer -->
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
-
-                <!-- PIP Button -->
-                <ImageView
-                    android:id="@+id/btnVlcPip"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_vlc_pip"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="#FFFFFF" />
-
-                <!-- Video Rotation Button -->
-                <ImageView
-                    android:id="@+id/btnVlcRotate"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_vlc_rotate"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="#FFFFFF" />
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="1.0x"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold"
+                    android:background="?attr/selectableItemBackgroundBorderless" />
 
                 <!-- More Options Button (3 dots) -->
                 <ImageView
                     android:id="@+id/btnVlcMore"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
                     android:padding="8dp"
                     android:src="@drawable/ic_vlc_more"
                     android:background="?attr/selectableItemBackgroundBorderless"

@@ -285,6 +285,7 @@ object AudioPlayerDialog {
 
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_audio_queue, null)
         val tvQueueCount: TextView = view.findViewById(R.id.tvQueueCount)
+        val btnQueueReverseOrder: MaterialButton = view.findViewById(R.id.btnQueueReverseOrder)
         val btnQueueShuffleAll: MaterialButton = view.findViewById(R.id.btnQueueShuffleAll)
         val btnCloseQueue: TextView = view.findViewById(R.id.btnCloseQueue)
         val etQueueSearch: EditText = view.findViewById(R.id.etQueueSearch)
@@ -304,13 +305,21 @@ object AudioPlayerDialog {
             currentTrackId = AudioPlayerManager.currentTrack.value?.fileId,
             scope = (activity as? LifecycleOwner)?.lifecycleScope ?: CoroutineScope(Dispatchers.Main),
             onTrackClick = { clickedItem ->
-                AudioPlayerManager.play(activity, clickedItem, queue)
+                AudioPlayerManager.play(activity, clickedItem, AudioPlayerManager.playlist.value)
                 queueDialog.dismiss()
             }
         )
 
         rvQueueTracks.layoutManager = LinearLayoutManager(activity)
         rvQueueTracks.adapter = adapter
+
+        btnQueueReverseOrder.setOnClickListener {
+            AudioPlayerManager.reverseQueue()
+            val updated = AudioPlayerManager.playlist.value
+            displayList = updated
+            adapter.updateItems(updated, AudioPlayerManager.currentTrack.value?.fileId)
+            tvQueueCount.text = "${updated.size} tracks • Reversed"
+        }
 
         btnQueueShuffleAll.setOnClickListener {
             AudioPlayerManager.shuffleQueue(activity)

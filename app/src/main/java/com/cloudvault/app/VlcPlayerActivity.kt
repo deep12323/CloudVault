@@ -43,7 +43,8 @@ class VlcPlayerActivity : AppCompatActivity() {
     private lateinit var pbVlcBuffering: ProgressBar
     private lateinit var layoutControlsOverlay: FrameLayout
 
-    private lateinit var layoutTopBar: FrameLayout
+    private lateinit var layoutTopBar: LinearLayout
+    private lateinit var layoutCenterControls: LinearLayout
     private lateinit var btnVlcBack: ImageView
     private lateinit var tvVlcTitle: TextView
     private lateinit var tvVlcSubtitle: TextView
@@ -70,6 +71,7 @@ class VlcPlayerActivity : AppCompatActivity() {
     private lateinit var btnVlcForward: ImageView
     private lateinit var btnVlcPip: ImageView
     private lateinit var btnVlcRotate: ImageView
+    private lateinit var btnVlcSpeed: TextView
     private lateinit var btnVlcMore: ImageView
 
     private var libVLC: LibVLC? = null
@@ -82,10 +84,11 @@ class VlcPlayerActivity : AppCompatActivity() {
 
     private var isUserTracking = false
     private var isLocked = false
+    private var isLooping = false
     private var showRemainingTime = true
-    private var currentSpeedIndex = 1
-    private val speedOptions = arrayOf(0.5f, 1.0f, 1.25f, 1.5f, 2.0f)
-    private val speedLabels = arrayOf("0.5x", "1.0x", "1.25x", "1.5x", "2.0x")
+    private var currentSpeedIndex = 2
+    private val speedOptions = arrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+    private val speedLabels = arrayOf("0.5x", "0.75x", "1.0x", "1.25x", "1.5x", "2.0x")
 
     private var currentAspectIndex = 0
     private val aspectModes = arrayOf("Best Fit", "Zoom to Fill", "Stretch (Full)", "16:9", "4:3")
@@ -166,6 +169,7 @@ class VlcPlayerActivity : AppCompatActivity() {
         layoutControlsOverlay = findViewById(R.id.layoutControlsOverlay)
 
         layoutTopBar = findViewById(R.id.layoutTopBar)
+        layoutCenterControls = findViewById(R.id.layoutCenterControls)
         btnVlcBack = findViewById(R.id.btnVlcBack)
         tvVlcTitle = findViewById(R.id.tvVlcTitle)
         tvVlcSubtitle = findViewById(R.id.tvVlcSubtitle)
@@ -192,6 +196,7 @@ class VlcPlayerActivity : AppCompatActivity() {
         btnVlcForward = findViewById(R.id.btnVlcForward)
         btnVlcPip = findViewById(R.id.btnVlcPip)
         btnVlcRotate = findViewById(R.id.btnVlcRotate)
+        btnVlcSpeed = findViewById(R.id.btnVlcSpeed)
         btnVlcMore = findViewById(R.id.btnVlcMore)
     }
 
@@ -247,6 +252,12 @@ class VlcPlayerActivity : AppCompatActivity() {
             scheduleControlsAutoHide()
         }
 
+        btnVlcSpeed.text = speedLabels[currentSpeedIndex]
+        btnVlcSpeed.setOnClickListener {
+            showSpeedDialog()
+            scheduleControlsAutoHide()
+        }
+
         btnVlcMore.setOnClickListener {
             showMoreOptionsDialog()
             scheduleControlsAutoHide()
@@ -289,8 +300,11 @@ class VlcPlayerActivity : AppCompatActivity() {
 
     private fun setupGestures() {
         gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 if (isLocked) {
+                    layoutControlsOverlay.visibility = View.VISIBLE
                     if (btnVlcFloatingLock.visibility == View.VISIBLE) {
                         btnVlcFloatingLock.visibility = View.GONE
                     } else {
@@ -323,97 +337,9 @@ class VlcPlayerActivity : AppCompatActivity() {
             }
         })
 
-        var initialX = 0f
-        var initialY = 0f
-        var isDraggingVertical = false
-        var isDraggingHorizontal = false
-        var initialVolume = 0
-        var initialSeekTime = 0L
-
         vlcRoot.setOnTouchListener { _, event ->
-            if (gestureDetector.onTouchEvent(event)) {
-                return@setOnTouchListener true
-            }
-
-            if (isLocked) {
-                return@setOnTouchListener false
-            }
-
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    initialX = event.x
-                    initialY = event.y
-                    isDraggingVertical = false
-                    isDraggingHorizontal = false
-                    initialVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    initialSeekTime = mediaPlayer?.time ?: 0L
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val deltaX = event.x - initialX
-                    val deltaY = event.y - initialY
-                    val screenWidth = vlcRoot.width.toFloat()
-                    val screenHeight = vlcRoot.height.toFloat()
-
-                    if (!isDraggingVertical && !isDraggingHorizontal) {
-                        if (abs(deltaY) > 40f && abs(deltaY) > abs(deltaX)) {
-                            isDraggingVertical = true
-                        } else if (abs(deltaX) > 40f && abs(deltaX) > abs(deltaY)) {
-                            isDraggingHorizontal = true
-                        }
-                    }
-
-                    if (isDraggingVertical) {
-                        val fraction = -deltaY / screenHeight
-                        if (initialX < screenWidth / 2f) {
-                            // Left side: Brightness
-                            val lp = window.attributes
-                            val current = if (lp.screenBrightness < 0f) 0.5f else lp.screenBrightness
-                            val newBrightness = (current + fraction * 0.1f).coerceIn(0.01f, 1.0f)
-                            lp.screenBrightness = newBrightness
-                            window.attributes = lp
-                            val pct = (newBrightness * 100).roundToInt()
-                            showGestureHud("☀️", "$pct%", pct)
-                        } else {
-                            // Right side: Volume
-                            val volumeDelta = (fraction * maxVolume * 0.8f).roundToInt()
-                            val newVolume = (initialVolume + volumeDelta).coerceIn(0, maxVolume)
-                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume, 0)
-                            val pct = ((newVolume.toFloat() / maxVolume.toFloat()) * 100).roundToInt()
-                            showGestureHud("🔊", "$pct%", pct)
-                        }
-                    } else if (isDraggingHorizontal) {
-                        // Horizontal Scrub / Seek
-                        val duration = getEffectiveDuration()
-                        if (duration > 0L) {
-                            val seekFraction = deltaX / screenWidth
-                            val seekDeltaMs = (seekFraction * 90000L).toLong() // +/- 90 seconds max per drag
-                            val targetTime = (initialSeekTime + seekDeltaMs).coerceIn(0L, duration)
-                            val sign = if (seekDeltaMs >= 0) "+" else ""
-                            showGestureHud("⏱️", "$sign${formatTime(seekDeltaMs)} (${formatTime(targetTime)})", ((targetTime.toFloat() / duration.toFloat()) * 100).roundToInt())
-                        }
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (isDraggingHorizontal) {
-                        val duration = getEffectiveDuration()
-                        val deltaX = event.x - initialX
-                        val screenWidth = vlcRoot.width.toFloat()
-                        if (duration > 0L) {
-                            val seekFraction = deltaX / screenWidth
-                            val seekDeltaMs = (seekFraction * 90000L).toLong()
-                            val targetTime = (initialSeekTime + seekDeltaMs).coerceIn(0L, duration)
-                            mediaPlayer?.time = targetTime
-                        }
-                    }
-                    hideHandler.removeCallbacks(hideHudRunnable)
-                    hideHandler.postDelayed(hideHudRunnable, 1200L)
-                    scheduleControlsAutoHide()
-                    true
-                }
-                else -> false
-            }
+            gestureDetector.onTouchEvent(event)
+            true
         }
     }
 
@@ -558,11 +484,16 @@ class VlcPlayerActivity : AppCompatActivity() {
                             saveCurrentPlaybackPosition()
                         }
                         MediaPlayer.Event.EndReached -> {
-                            ivPlayPauseIcon.setImageResource(R.drawable.ic_vlc_play)
                             pbVlcBuffering.visibility = View.GONE
-                            TeleflixLogger.log("VlcPlayer", "Playback state: END REACHED")
+                            TeleflixLogger.log("VlcPlayer", "Playback state: END REACHED (loop=$isLooping)")
                             if (currentFileId > 0) {
                                 PlayerPreferences.clearPlaybackPosition(this@VlcPlayerActivity, currentFileId)
+                            }
+                            if (isLooping) {
+                                player.time = 0L
+                                player.play()
+                            } else {
+                                ivPlayPauseIcon.setImageResource(R.drawable.ic_vlc_play)
                             }
                         }
                         MediaPlayer.Event.TimeChanged -> {
@@ -647,14 +578,18 @@ class VlcPlayerActivity : AppCompatActivity() {
         if (isLocked) {
             ivFloatingLockIcon.setImageResource(R.drawable.ic_vlc_lock)
             btnVlcLock.setImageResource(R.drawable.ic_vlc_lock)
+            layoutControlsOverlay.visibility = View.VISIBLE
             layoutTopBar.visibility = View.GONE
+            layoutCenterControls.visibility = View.GONE
             layoutBottomBar.visibility = View.GONE
             btnVlcFloatingLock.visibility = View.VISIBLE
             Toast.makeText(this, "Screen locked 🔒", Toast.LENGTH_SHORT).show()
         } else {
             ivFloatingLockIcon.setImageResource(R.drawable.ic_vlc_unlock)
             btnVlcLock.setImageResource(R.drawable.ic_vlc_unlock)
+            layoutControlsOverlay.visibility = View.VISIBLE
             layoutTopBar.visibility = View.VISIBLE
+            layoutCenterControls.visibility = View.VISIBLE
             layoutBottomBar.visibility = View.VISIBLE
             btnVlcFloatingLock.visibility = View.VISIBLE
             Toast.makeText(this, "Screen unlocked 🔓", Toast.LENGTH_SHORT).show()
@@ -738,6 +673,7 @@ class VlcPlayerActivity : AppCompatActivity() {
     private fun showMoreOptionsDialog() {
         val options = arrayOf(
             "⏱️ Playback Speed (${speedLabels[currentSpeedIndex]})",
+            "🔁 Loop Video (${if (isLooping) "ON" else "OFF"})",
             "🔄 Screen Rotation (${orientationModes[currentOrientationIndex].first})",
             "💬 Subtitles / Audio Tracks",
             "📐 Aspect Ratio (${aspectModes[currentAspectIndex]})",
@@ -752,13 +688,17 @@ class VlcPlayerActivity : AppCompatActivity() {
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> showSpeedDialog()
-                    1 -> showRotationDialog()
-                    2 -> showTrackSelectionDialog("Subtitles & Audio Tracks")
-                    3 -> cycleAspectRatio()
-                    4 -> showJumpToTimeDialog()
-                    5 -> showSleepTimerDialog()
-                    6 -> showAudioBoostDialog()
-                    7 -> enterPipMode()
+                    1 -> {
+                        isLooping = !isLooping
+                        Toast.makeText(this, "Loop ${if (isLooping) "Enabled 🔁" else "Disabled"}", Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> showRotationDialog()
+                    3 -> showTrackSelectionDialog("Subtitles & Audio Tracks")
+                    4 -> cycleAspectRatio()
+                    5 -> showJumpToTimeDialog()
+                    6 -> showSleepTimerDialog()
+                    7 -> showAudioBoostDialog()
+                    8 -> enterPipMode()
                 }
             }
             .show()
@@ -789,11 +729,13 @@ class VlcPlayerActivity : AppCompatActivity() {
     private fun showSpeedDialog() {
         AlertDialog.Builder(this)
             .setTitle("Playback Speed")
-            .setItems(speedLabels) { _, which ->
+            .setSingleChoiceItems(speedLabels, currentSpeedIndex) { dialog, which ->
                 currentSpeedIndex = which
                 val speed = speedOptions[which]
                 mediaPlayer?.rate = speed
-                Toast.makeText(this, "Speed set to ${speedLabels[which]}", Toast.LENGTH_SHORT).show()
+                btnVlcSpeed.text = speedLabels[which]
+                Toast.makeText(this, "Speed: ${speedLabels[which]}", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
             }
             .show()
     }

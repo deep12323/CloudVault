@@ -191,6 +191,17 @@ object AudioPlayerManager {
         }
     }
 
+    fun reverseQueue() {
+        val queue = _playlist.value
+        if (queue.size > 1) {
+            val reversed = queue.reversed()
+            _playlist.value = reversed
+            val current = _currentTrack.value
+            val newIdx = if (current != null) reversed.indexOfFirst { it.fileId == current.fileId } else -1
+            _currentIndex.value = if (newIdx >= 0) newIdx else 0
+        }
+    }
+
     fun stop(context: Context) {
         _currentTrack.value = null
         _isPlaying.value = false

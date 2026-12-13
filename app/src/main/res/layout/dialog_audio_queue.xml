@@ -41,6 +41,23 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
+        <!-- Reverse Queue Order Button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnQueueReverseOrder"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:text="⇅ Reverse"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            app:backgroundTint="@color/bg_surface_elevated"
+            app:cornerRadius="18dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            style="@style/Widget.MaterialComponents.Button" />
+
         <!-- Shuffle All Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnQueueShuffleAll"

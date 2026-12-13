@@ -39,7 +39,7 @@ jobs:
         id: prepare_apks
         run: |
           mkdir -p release-apks
-          VERSION="1.0.1"
+          VERSION="1.0.2"
           
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "release-apks/CloudVault-v${VERSION}-arm64-v8a.apk" || true
           cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk "release-apks/CloudVault-v${VERSION}-armeabi-v7a.apk" || true
@@ -72,13 +72,12 @@ jobs:
 
             ### What's New in v${{ steps.prepare_apks.outputs.version }}
 
-            - Instant 4K/1080p video streaming powered by LibVLC with subtitle, audio track, and multi-part ZIP streaming
-            - PDF and document reader with horizontal page swiping (ViewPager2), pinch-to-zoom (up to 6x), and page jump
-            - Background audio player with floating mini-player, queue management, and ID3 album art
-            - 9 custom themes with full background, status bar, and card surface styling
-            - Smart media gallery with Day, Month, and Year timeline grid zoom
-            - Real-time automatic camera folder backup to private Telegram storage
-            - Checksum-based duplicate file scanner and cleaner
+            - Redesigned Video Player UI with centered transport controls, top-right PiP/Rotate pills, compact 5-item bottom pill dock, Loop toggle, and no dark vignette gradients
+            - Fixed video player screen lock (hides center controls and reliably unlocks on tap) and removed swipe volume/brightness/seek gestures
+            - Modernized Audio Player UI with pill header, spacious 5-button transport bar, floating utility dock, and **Reverse Queue Order**
+            - Swipeable Photo Viewer (`ViewPager2`) with tap-to-toggle header, swipe-down to dismiss, and Material vector icons
+            - Redesigned Upload to Cloud Vault bottom sheet and added a live in-app upload progress banner
+            - Cleaned up App Settings text clutter and preserved per-tab scroll positions when switching categories
           files: release-apks/*.apk
           draft: false
           prerelease: false

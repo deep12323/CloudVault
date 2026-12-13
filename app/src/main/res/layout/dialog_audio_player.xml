@@ -16,6 +16,14 @@
         android:paddingBottom="36dp"
         android:gravity="center_horizontal">
 
+        <!-- Subtle Top Sheet Drag Handle -->
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="14dp"
+            android:background="@color/card_border" />
+
         <!-- Top Header Navigation Bar -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -25,13 +33,15 @@
 
             <TextView
                 android:id="@+id/btnCloseAudioPlayer"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:gravity="center"
-                android:text="▼"
-                android:textColor="@color/text_secondary"
-                android:textSize="18sp"
-                android:background="?attr/selectableItemBackgroundBorderless" />
+                android:text="⌄"
+                android:textColor="@color/text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_vlc_pill"
+                android:backgroundTint="@color/bg_surface_elevated" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -43,11 +53,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="PLAYING FROM VAULT"
+                    android:text="NOW PLAYING"
                     android:textColor="@color/text_muted"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
-                    android:letterSpacing="0.12" />
+                    android:letterSpacing="0.16" />
 
                 <TextView
                     android:id="@+id/tvAudioHeaderTrackIndex"
@@ -62,13 +72,14 @@
 
             <TextView
                 android:id="@+id/btnAudioQueue"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:gravity="center"
                 android:text="≡"
-                android:textColor="@color/text_secondary"
-                android:textSize="24sp"
-                android:background="?attr/selectableItemBackgroundBorderless" />
+                android:textColor="@color/text_primary"
+                android:textSize="22sp"
+                android:background="@drawable/bg_vlc_pill"
+                android:backgroundTint="@color/bg_surface_elevated" />
         </LinearLayout>
 
         <!-- Dynamic Space Spacer -->
@@ -241,7 +252,7 @@
             android:layout_weight="1"
             android:minHeight="14dp" />
 
-        <!-- Primary Playback Controls -->
+        <!-- Primary Playback Controls (Spacious 5-button layout) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -258,29 +269,20 @@
                 android:textSize="19sp"
                 android:background="?attr/selectableItemBackgroundBorderless" />
 
-            <!-- Skip -10s Button -->
-            <TextView
-                android:id="@+id/btnAudioRewind10"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="4dp"
-                android:gravity="center"
-                android:text="-10s"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:background="?attr/selectableItemBackgroundBorderless" />
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
             <!-- Prev Button -->
             <TextView
                 android:id="@+id/btnAudioPrevTrack"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="4dp"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
                 android:gravity="center"
                 android:text="⏮"
                 android:textColor="@color/text_primary"
-                android:textSize="24sp"
+                android:textSize="26sp"
                 android:background="?attr/selectableItemBackgroundBorderless" />
 
             <!-- Big Central Play/Pause Circular FAB -->
@@ -288,10 +290,10 @@
                 android:id="@+id/cardAudioPlayPause"
                 android:layout_width="72dp"
                 android:layout_height="72dp"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginStart="20dp"
+                android:layout_marginEnd="20dp"
                 app:cardCornerRadius="36dp"
-                app:cardElevation="10dp"
+                app:cardElevation="12dp"
                 app:cardBackgroundColor="@color/accent_cyan"
                 android:clickable="true"
                 android:focusable="true">
@@ -309,27 +311,18 @@
             <!-- Next Button -->
             <TextView
                 android:id="@+id/btnAudioNextTrack"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginEnd="4dp"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
                 android:gravity="center"
                 android:text="⏭"
                 android:textColor="@color/text_primary"
-                android:textSize="24sp"
+                android:textSize="26sp"
                 android:background="?attr/selectableItemBackgroundBorderless" />
 
-            <!-- Skip +10s Button -->
-            <TextView
-                android:id="@+id/btnAudioForward10"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginEnd="4dp"
-                android:gravity="center"
-                android:text="+10s"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:background="?attr/selectableItemBackgroundBorderless" />
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
             <!-- Repeat Button -->
             <TextView
@@ -346,74 +339,105 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1.2"
-            android:minHeight="16dp" />
+            android:layout_weight="1"
+            android:minHeight="14dp" />
 
-        <!-- Secondary Utility Feature Pills (Playback Speed, Sleep Timer, Up Next) -->
-        <LinearLayout
+        <!-- Modern Floating Utility Dock (-10s, Speed, Sleep, Queue, +10s) -->
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center">
+            app:cardCornerRadius="24dp"
+            app:cardElevation="0dp"
+            app:cardBackgroundColor="@color/card_bg"
+            app:strokeColor="@color/card_border"
+            app:strokeWidth="1dp">
 
-            <!-- Speed Selector Pill -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAudioSpeedPill"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:text="⚡ 1.0x"
-                android:textColor="@color/text_primary"
-                android:textSize="12.5sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/card_bg"
-                app:strokeColor="@color/card_border"
-                app:strokeWidth="1.2dp"
-                app:cornerRadius="21dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                style="@style/Widget.MaterialComponents.Button" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:padding="6dp">
 
-            <!-- Sleep Timer Pill -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAudioSleepPill"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_marginStart="10dp"
-                android:layout_marginEnd="10dp"
-                android:text="🌙 Sleep"
-                android:textColor="@color/text_primary"
-                android:textSize="12.5sp"
-                app:backgroundTint="@color/card_bg"
-                app:strokeColor="@color/card_border"
-                app:strokeWidth="1.2dp"
-                app:cornerRadius="21dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                style="@style/Widget.MaterialComponents.Button" />
+                <TextView
+                    android:id="@+id/btnAudioRewind10"
+                    android:layout_width="40dp"
+                    android:layout_height="38dp"
+                    android:gravity="center"
+                    android:text="-10s"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="?attr/selectableItemBackgroundBorderless" />
 
-            <!-- Queue Pill -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAudioQueuePill"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:text="📋 Queue (15)"
-                android:textColor="@color/accent_cyan_bright"
-                android:textSize="12.5sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/status_pill_bg"
-                app:strokeColor="@color/status_pill_border"
-                app:strokeWidth="1.2dp"
-                app:cornerRadius="21dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                style="@style/Widget.MaterialComponents.Button" />
-        </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAudioSpeedPill"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:text="⚡ 1.0x"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/bg_surface_elevated"
+                    app:cornerRadius="19dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    style="@style/Widget.MaterialComponents.Button" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAudioSleepPill"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="🌙 Sleep"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    app:backgroundTint="@color/bg_surface_elevated"
+                    app:cornerRadius="19dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    style="@style/Widget.MaterialComponents.Button" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAudioQueuePill"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1.2"
+                    android:layout_marginEnd="4dp"
+                    android:text="📋 Queue"
+                    android:textColor="@color/accent_cyan_bright"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/status_pill_bg"
+                    app:strokeColor="@color/status_pill_border"
+                    app:strokeWidth="1dp"
+                    app:cornerRadius="19dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    style="@style/Widget.MaterialComponents.Button" />
+
+                <TextView
+                    android:id="@+id/btnAudioForward10"
+                    android:layout_width="40dp"
+                    android:layout_height="38dp"
+                    android:gravity="center"
+                    android:text="+10s"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="?attr/selectableItemBackgroundBorderless" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>
 </ScrollView>

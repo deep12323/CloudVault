@@ -17,6 +17,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
@@ -34,6 +35,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -111,6 +114,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmptySubtitle: TextView
     private lateinit var pbLoading: ProgressBar
 
+    // In-App Upload Progress Banner
+    private var cardUploadProgress: MaterialCardView? = null
+    private var tvUploadBannerTitle: TextView? = null
+    private var tvUploadBannerDetail: TextView? = null
+    private var pbUploadBanner: ProgressBar? = null
+
     // Mini Audio Player views
     private lateinit var cardMiniPlayer: MaterialCardView
     private lateinit var layoutMiniPlayerContent: LinearLayout
@@ -125,6 +134,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pbMiniPlayerProgress: ProgressBar
 
     private lateinit var mediaAdapter: MediaGridAdapter
+    private var currentDisplayedPhotos: List<VaultMediaItem> = emptyList()
+    private val categoryScrollStates = mutableMapOf<MediaType, android.os.Parcelable?>()
     private var currentCategory: MediaType = MediaType.PHOTO
     private var currentZoomLevel: GridZoomLevel = GridZoomLevel.DAY
     private var lastScaleTime = 0L
@@ -330,6 +341,11 @@ class MainActivity : AppCompatActivity() {
         tvEmptyTitle = findViewById(R.id.tvEmptyTitle)
         tvEmptySubtitle = findViewById(R.id.tvEmptySubtitle)
         pbLoading = findViewById(R.id.pbLoading)
+
+        cardUploadProgress = findViewById(R.id.cardUploadProgress)
+        tvUploadBannerTitle = findViewById(R.id.tvUploadBannerTitle)
+        tvUploadBannerDetail = findViewById(R.id.tvUploadBannerDetail)
+        pbUploadBanner = findViewById(R.id.pbUploadBanner)
 
         setupRecyclerView()
 
@@ -818,6 +834,9 @@ class MainActivity : AppCompatActivity() {
         if (mediaAdapter.isSelectionMode) {
             mediaAdapter.clearSelection()
         }
+        if (currentCategory != category) {
+            categoryScrollStates[currentCategory] = rvMediaGrid.layoutManager?.onSaveInstanceState()
+        }
         currentCategory = category
 
         val palette = ThemePreferences.getPalette(this)
@@ -854,6 +873,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         updateDisplayedItems()
+
+        val savedState = categoryScrollStates[category]
+        rvMediaGrid.post {
+            if (savedState != null) {
+                rvMediaGrid.layoutManager?.onRestoreInstanceState(savedState)
+            } else {
+                rvMediaGrid.scrollToPosition(0)
+            }
+            fastScroller.updateThumbPositionFromList()
+        }
     }
 
     private fun updateDisplayedItems() {
@@ -878,6 +907,10 @@ class MainActivity : AppCompatActivity() {
             VaultSortOrder.NAME_DESC -> filteredItems.sortedByDescending { it.title.lowercase() }
             VaultSortOrder.SIZE_DESC -> filteredItems.sortedByDescending { it.sizeBytes }
             VaultSortOrder.SIZE_ASC -> filteredItems.sortedBy { it.sizeBytes }
+        }
+
+        if (currentCategory == MediaType.PHOTO) {
+            currentDisplayedPhotos = items
         }
 
         val displayItems = if (currentCategory == MediaType.PHOTO || currentCategory == MediaType.VIDEO) {
@@ -933,19 +966,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showUploadChoiceDialog() {
-        val options = arrayOf("📷 Upload Photo", "🎬 Upload Video", "🎵 Upload Audio", "📄 Upload File / Document")
-        AlertDialog.Builder(this)
-            .setTitle("Upload to Cloud Vault")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> pickPhotoLauncher.launch("image/*")
-                    1 -> pickVideoLauncher.launch("video/*")
-                    2 -> pickAudioLauncher.launch("audio/*")
-                    3 -> pickFileLauncher.launch("*/*")
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        val sheetDialog = BottomSheetDialog(this)
+        val sheetView = LayoutInflater.from(this).inflate(R.layout.dialog_upload_choice, null)
+        sheetDialog.setContentView(sheetView)
+
+        sheetView.findViewById<TextView>(R.id.btnCloseUploadSheet)?.setOnClickListener {
+            sheetDialog.dismiss()
+        }
+        sheetView.findViewById<MaterialCardView>(R.id.cardUploadPhoto)?.setOnClickListener {
+            sheetDialog.dismiss()
+            pickPhotoLauncher.launch("image/*")
+        }
+        sheetView.findViewById<MaterialCardView>(R.id.cardUploadVideo)?.setOnClickListener {
+            sheetDialog.dismiss()
+            pickVideoLauncher.launch("video/*")
+        }
+        sheetView.findViewById<MaterialCardView>(R.id.cardUploadAudio)?.setOnClickListener {
+            sheetDialog.dismiss()
+            pickAudioLauncher.launch("audio/*")
+        }
+        sheetView.findViewById<MaterialCardView>(R.id.cardUploadFile)?.setOnClickListener {
+            sheetDialog.dismiss()
+            pickFileLauncher.launch("*/*")
+        }
+
+        sheetDialog.show()
     }
 
     private fun handleBatchMediaUpload(uris: List<Uri>, mediaType: MediaType) {
@@ -953,7 +998,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val total = uris.size
             withContext(Dispatchers.Main) {
-                Toast.makeText(this@MainActivity, "Preparing to upload $total item(s)...", Toast.LENGTH_SHORT).show()
+                cardUploadProgress?.visibility = View.VISIBLE
+                tvUploadBannerTitle?.text = "Preparing $total item(s)..."
+                tvUploadBannerDetail?.text = "0%"
+                pbUploadBanner?.isIndeterminate = true
             }
 
             var successCount = 0
@@ -964,7 +1012,11 @@ class MainActivity : AppCompatActivity() {
                 UploadNotificationManager.showProgress(applicationContext, current, total, displayName, percent = 0)
 
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Uploading ($current/$total): $displayName...", Toast.LENGTH_SHORT).show()
+                    cardUploadProgress?.visibility = View.VISIBLE
+                    tvUploadBannerTitle?.text = "Uploading ($current/$total): $displayName"
+                    tvUploadBannerDetail?.text = "0%"
+                    pbUploadBanner?.isIndeterminate = false
+                    pbUploadBanner?.progress = 0
                 }
 
                 var lastProgressUpdate = 0L
@@ -991,6 +1043,10 @@ class MainActivity : AppCompatActivity() {
                                     percent = pct,
                                     statusText = progressText
                                 )
+                                runOnUiThread {
+                                    tvUploadBannerDetail?.text = progressText
+                                    pbUploadBanner?.progress = pct
+                                }
                             }
                         }
                     )
@@ -1009,6 +1065,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             withContext(Dispatchers.Main) {
+                cardUploadProgress?.visibility = View.GONE
                 if (successCount > 0) {
                     Toast.makeText(this@MainActivity, "Uploaded $successCount of $total item(s) to Telegram Cloud! ☁️", Toast.LENGTH_LONG).show()
                     switchCategory(mediaType)
@@ -1136,16 +1193,27 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
 
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_photo_viewer, null)
-        val ivFullPhoto: ZoomableImageView = dialogView.findViewById(R.id.ivFullPhoto)
-        val pbFullPhotoLoading: ProgressBar = dialogView.findViewById(R.id.pbFullPhotoLoading)
+        val layoutPhotoTopBar: LinearLayout? = dialogView.findViewById(R.id.layoutPhotoTopBar)
+        val vpPhotoPager: ViewPager2 = dialogView.findViewById(R.id.vpPhotoPager)
         val tvViewerTitle: TextView = dialogView.findViewById(R.id.tvViewerTitle)
         val tvViewerSize: TextView = dialogView.findViewById(R.id.tvViewerSize)
         val btnDeletePhoto: FrameLayout? = dialogView.findViewById(R.id.btnDeletePhoto)
         val btnDownloadPhoto: FrameLayout = dialogView.findViewById(R.id.btnDownloadPhoto)
         val btnCloseViewer: FrameLayout = dialogView.findViewById(R.id.btnCloseViewer)
 
-        tvViewerTitle.text = item.title
-        tvViewerSize.text = item.formattedSize
+        val photos = (if (currentDisplayedPhotos.any { it.id == item.id }) {
+            currentDisplayedPhotos
+        } else {
+            listOf(item)
+        }).toMutableList()
+
+        val initialIndex = photos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+
+        fun updateHeaderForIndex(pos: Int) {
+            val current = photos.getOrNull(pos) ?: return
+            tvViewerTitle.text = current.title
+            tvViewerSize.text = "${pos + 1} / ${photos.size} • ${current.formattedSize}"
+        }
 
         val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         dialog.setContentView(dialogView)
@@ -1160,18 +1228,101 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        class PhotoPageHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val ivPagePhoto: ZoomableImageView = view.findViewById(R.id.ivPagePhoto)
+            val pbPageLoading: ProgressBar = view.findViewById(R.id.pbPageLoading)
+            var boundItemId: String = ""
+        }
+
+        val pagerAdapter = object : RecyclerView.Adapter<PhotoPageHolder>() {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PhotoPageHolder {
+                val pageView = LayoutInflater.from(parent.context)
+                    .inflate(R.layout.item_photo_viewer_page, parent, false)
+                return PhotoPageHolder(pageView)
+            }
+
+            override fun getItemCount(): Int = photos.size
+
+            override fun onBindViewHolder(holder: PhotoPageHolder, position: Int) {
+                val photoItem = photos[position]
+                holder.boundItemId = photoItem.id
+                holder.ivPagePhoto.resetZoom()
+                holder.ivPagePhoto.onSingleTap = {
+                    layoutPhotoTopBar?.let { bar ->
+                        bar.visibility = if (bar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                    }
+                }
+                holder.ivPagePhoto.onSwipeDown = {
+                    dialog.dismiss()
+                }
+                holder.pbPageLoading.visibility = View.VISIBLE
+
+                val cachedThumb = MediaGridAdapter.bitmapCache.get(photoItem.thumbnailFileId)
+                    ?: (if (photoItem.fileId > 0) MediaGridAdapter.bitmapCache.get(photoItem.fileId) else null)
+
+                if (cachedThumb != null) {
+                    holder.ivPagePhoto.setImageBitmap(cachedThumb)
+                    holder.ivPagePhoto.post { holder.ivPagePhoto.fitToScreen() }
+                } else {
+                    holder.ivPagePhoto.setImageDrawable(null)
+                }
+
+                lifecycleScope.launch(Dispatchers.IO) {
+                    try {
+                        val tdFile = TelegramClient.downloadFileAndWait(photoItem.fileId, priority = 32, timeoutMs = 60000L)
+                        val path = tdFile?.local?.path.orEmpty()
+                        if (path.isNotBlank() && File(path).exists()) {
+                            val bitmap = ImageUtils.decodeOrientedBitmap(path, maxDimension = 4096)
+                            withContext(Dispatchers.Main) {
+                                if (holder.boundItemId == photoItem.id && bitmap != null) {
+                                    holder.ivPagePhoto.setImageBitmap(bitmap)
+                                    holder.ivPagePhoto.post { holder.ivPagePhoto.fitToScreen() }
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {
+                    } finally {
+                        withContext(Dispatchers.Main) {
+                            if (holder.boundItemId == photoItem.id) {
+                                holder.pbPageLoading.visibility = View.GONE
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        vpPhotoPager.adapter = pagerAdapter
+        vpPhotoPager.offscreenPageLimit = 1
+        vpPhotoPager.setCurrentItem(initialIndex, false)
+        updateHeaderForIndex(initialIndex)
+
+        vpPhotoPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                updateHeaderForIndex(position)
+            }
+        })
+
         btnCloseViewer.setOnClickListener { dialog.dismiss() }
 
         btnDeletePhoto?.setOnClickListener {
+            val pos = vpPhotoPager.currentItem
+            val currentItem = photos.getOrNull(pos) ?: return@setOnClickListener
             AlertDialog.Builder(this)
                 .setTitle("Delete Photo?")
-                .setMessage("Are you sure you want to delete ${item.title} from Cloud Vault and Telegram?")
+                .setMessage("Are you sure you want to delete ${currentItem.title} from Cloud Vault and Telegram?")
                 .setPositiveButton("Delete") { _, _ ->
                     lifecycleScope.launch {
-                        val success = TelegramRepository.deleteMediaItems(listOf(item))
-                        dialog.dismiss()
+                        val success = TelegramRepository.deleteMediaItems(listOf(currentItem))
                         if (success) {
                             Toast.makeText(this@MainActivity, "Deleted photo 🗑️", Toast.LENGTH_SHORT).show()
+                            photos.removeAt(pos)
+                            if (photos.isEmpty()) {
+                                dialog.dismiss()
+                            } else {
+                                pagerAdapter.notifyItemRemoved(pos)
+                                updateHeaderForIndex(vpPhotoPager.currentItem)
+                            }
                         } else {
                             Toast.makeText(this@MainActivity, "Failed to delete photo", Toast.LENGTH_SHORT).show()
                         }
@@ -1182,56 +1333,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnDownloadPhoto.setOnClickListener {
-            DownloadManager.startDownload(this, item)
-            Toast.makeText(this, "Downloading ${item.title} to Downloads/CloudVault...", Toast.LENGTH_SHORT).show()
+            val currentItem = photos.getOrNull(vpPhotoPager.currentItem) ?: return@setOnClickListener
+            DownloadManager.startDownload(this, currentItem)
+            Toast.makeText(this, "Downloading ${currentItem.title} to Downloads/CloudVault...", Toast.LENGTH_SHORT).show()
         }
 
         dialog.show()
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-
-        // 1. Instantly display cached thumbnail if available so user sees image immediately
-        val cachedThumb = MediaGridAdapter.bitmapCache.get(item.thumbnailFileId)
-            ?: (if (item.fileId > 0) MediaGridAdapter.bitmapCache.get(item.fileId) else null)
-
-        if (cachedThumb != null) {
-            ivFullPhoto.setImageBitmap(cachedThumb)
-            ivFullPhoto.post { ivFullPhoto.fitToScreen() }
-        }
-
-        // 2. Load full-resolution photo in background with EXIF orientation correction
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val tdFile = TelegramClient.downloadFileAndWait(item.fileId, priority = 32, timeoutMs = 60000L)
-                val path = tdFile?.local?.path.orEmpty()
-                if (path.isNotBlank() && File(path).exists()) {
-                    val bitmap = ImageUtils.decodeOrientedBitmap(path, maxDimension = 4096)
-                    withContext(Dispatchers.Main) {
-                        if (bitmap != null) {
-                            ivFullPhoto.setImageBitmap(bitmap)
-                            ivFullPhoto.post { ivFullPhoto.fitToScreen() }
-                        } else if (cachedThumb == null) {
-                            Toast.makeText(this@MainActivity, "Could not decode photo", Toast.LENGTH_SHORT).show()
-                        }
-                        Unit
-                    }
-                } else if (cachedThumb == null) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(this@MainActivity, "Could not load full photo from cloud", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } catch (e: Throwable) {
-                withContext(Dispatchers.Main) {
-                    if (cachedThumb == null) {
-                        Toast.makeText(this@MainActivity, "Failed to load full photo: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
-                    Unit
-                }
-            } finally {
-                withContext(Dispatchers.Main) {
-                    pbFullPhotoLoading.visibility = View.GONE
-                }
-            }
-        }
     }
 
     private fun showFileDownloadPrompt(item: VaultMediaItem) {
@@ -1364,14 +1472,11 @@ class MainActivity : AppCompatActivity() {
         val cardOptionTheme: MaterialCardView = dialogView.findViewById(R.id.cardOptionTheme)
         val tvSettingsThemeIcon: TextView = dialogView.findViewById(R.id.tvSettingsThemeIcon)
         val tvSettingsThemeBadge: TextView = dialogView.findViewById(R.id.tvSettingsThemeBadge)
-        val tvSettingsThemeSummary: TextView = dialogView.findViewById(R.id.tvSettingsThemeSummary)
 
         val cardOptionDuplicates: MaterialCardView = dialogView.findViewById(R.id.cardOptionDuplicates)
-        val tvSettingsDuplicatesSummary: TextView = dialogView.findViewById(R.id.tvSettingsDuplicatesSummary)
         val tvSettingsDuplicatesBadge: TextView = dialogView.findViewById(R.id.tvSettingsDuplicatesBadge)
 
         val cardOptionAutoBackup: MaterialCardView = dialogView.findViewById(R.id.cardOptionAutoBackup)
-        val tvSettingsAutoBackupSummary: TextView = dialogView.findViewById(R.id.tvSettingsAutoBackupSummary)
         val tvSettingsAutoBackupBadge: TextView = dialogView.findViewById(R.id.tvSettingsAutoBackupBadge)
         val cardOptionApiConfig: MaterialCardView? = dialogView.findViewById(R.id.cardOptionApiConfig)
         val layoutToggleApiSettings: LinearLayout = dialogView.findViewById(R.id.layoutToggleApiSettings)
@@ -1416,7 +1521,6 @@ class MainActivity : AppCompatActivity() {
                 AppTheme.CRIMSON_ROSE -> "ROSE"
                 AppTheme.OCEAN_SAPPHIRE -> "OCEAN"
             }
-            tvSettingsThemeSummary.text = currentTheme.displayName
         }
 
         fun updateDuplicatesSummary() {
@@ -1427,24 +1531,18 @@ class MainActivity : AppCompatActivity() {
                 TelegramRepository.files.value
             )
             val wasted = dupes.sumOf { it.wastedSizeBytes }
-            tvSettingsDuplicatesBadge.text = if (dupes.isNotEmpty()) "${dupes.size} SETS" else "CLEAN"
-            tvSettingsDuplicatesSummary.text = if (dupes.isNotEmpty()) {
-                "${dupes.size} duplicate sets • ${CacheManager.formatBytes(wasted)} recoverable"
-            } else {
-                "No duplicates found • Vault is clean"
-            }
+            tvSettingsDuplicatesBadge.text = if (dupes.isNotEmpty()) "${dupes.size} • ${CacheManager.formatBytes(wasted)}" else "CLEAN"
         }
 
         fun updateBackupSummary() {
             val isBackupOn = AutoBackupPreferences.isEnabled(this)
-            tvSettingsAutoBackupBadge.text = if (isBackupOn) "ON" else "OFF"
-            tvSettingsAutoBackupBadge.setTextColor(if (isBackupOn) Color.parseColor("#00E5FF") else Color.parseColor("#94A3B8"))
             val selectedCount = AutoBackupPreferences.getSelectedBucketIds(this)?.size
-            tvSettingsAutoBackupSummary.text = if (isBackupOn) {
-                if (selectedCount != null) "$selectedCount folder(s) syncing ☁️" else "All device media syncing ☁️"
+            tvSettingsAutoBackupBadge.text = if (isBackupOn) {
+                if (selectedCount != null) "ON ($selectedCount)" else "ON"
             } else {
-                "Disabled • Tap to configure"
+                "OFF"
             }
+            tvSettingsAutoBackupBadge.setTextColor(if (isBackupOn) Color.parseColor("#00E5FF") else Color.parseColor("#94A3B8"))
         }
 
         fun updateCacheSummary() {

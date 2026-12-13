@@ -35,6 +35,9 @@ class ZoomableImageView @JvmOverloads constructor(
     private var scaleDetector: ScaleGestureDetector
     private var gestureDetector: GestureDetector
 
+    var onSingleTap: (() -> Unit)? = null
+    var onSwipeDown: (() -> Unit)? = null
+
     companion object {
         private const val NONE = 0
         private const val DRAG = 1
@@ -87,6 +90,28 @@ class ZoomableImageView @JvmOverloads constructor(
     }
 
     private inner class GestureListener : GestureDetector.SimpleOnGestureListener() {
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            onSingleTap?.invoke()
+            return true
+        }
+
+        override fun onFling(
+            e1: MotionEvent?,
+            e2: MotionEvent,
+            velocityX: Float,
+            velocityY: Float
+        ): Boolean {
+            if (e1 != null && saveScale <= 1.05f) {
+                val dy = e2.y - e1.y
+                val dx = e2.x - e1.x
+                if (dy > 140f && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.5f && velocityY > 600f) {
+                    onSwipeDown?.invoke()
+                    return true
+                }
+            }
+            return false
+        }
+
         override fun onDoubleTap(e: MotionEvent): Boolean {
             if (saveScale > 1.05f) {
                 resetZoom()

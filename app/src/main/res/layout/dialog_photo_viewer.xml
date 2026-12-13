@@ -5,28 +5,19 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <!-- Interactive Pinch-to-Zoom Image View -->
-    <com.cloudvault.app.ZoomableImageView
-        android:id="@+id/ivFullPhoto"
+    <!-- Swipeable Photo Pager -->
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/vpPhotoPager"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_gravity="center"
-        android:contentDescription="Full Photo Preview" />
+        android:layout_height="match_parent" />
 
-    <!-- Loading Spinner -->
-    <ProgressBar
-        android:id="@+id/pbFullPhotoLoading"
-        android:layout_width="54dp"
-        android:layout_height="54dp"
-        android:layout_gravity="center"
-        android:indeterminateTint="@color/accent_cyan" />
-
-    <!-- Top Overlay Header Bar -->
+    <!-- Top Overlay Header Bar (no dark vignette) -->
     <LinearLayout
+        android:id="@+id/layoutPhotoTopBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:background="#D9080E18"
+        android:background="@android:color/transparent"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="16dp"
@@ -39,19 +30,16 @@
             android:id="@+id/btnCloseViewer"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="@drawable/ic_launcher_background"
-            android:backgroundTint="@color/bg_surface_elevated"
+            android:background="@drawable/bg_vlc_pill"
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:layout_gravity="center"
-                android:text="←"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:src="@drawable/ic_vlc_back"
+                app:tint="@color/text_primary" />
         </FrameLayout>
 
         <!-- Title & Info -->
@@ -95,13 +83,12 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:layout_gravity="center"
-                android:text="🗑"
-                android:textColor="@color/status_error"
-                android:textSize="16sp" />
+                android:src="@drawable/ic_delete"
+                app:tint="@color/status_error" />
         </FrameLayout>
 
         <!-- Download Action Button -->
