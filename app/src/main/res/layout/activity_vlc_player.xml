@@ -40,7 +40,7 @@
             android:id="@+id/tvGestureHudIcon"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🔊"
+            android:text="VOL"
             android:textColor="#FFFFFF"
             android:textSize="20sp" />
 
@@ -117,21 +117,6 @@
                     android:shadowDx="0"
                     android:shadowDy="1"
                     android:shadowRadius="4"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
-
-                <TextView
-                    android:id="@+id/tvVlcSubtitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="CLOUD VAULT STREAM"
-                    android:textColor="#CCFFFFFF"
-                    android:textSize="11sp"
-                    android:shadowColor="#99000000"
-                    android:shadowDx="0"
-                    android:shadowDy="1"
-                    android:shadowRadius="3"
                     android:maxLines="1"
                     android:ellipsize="end" />
             </LinearLayout>

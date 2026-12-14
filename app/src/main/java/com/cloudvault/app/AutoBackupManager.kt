@@ -163,7 +163,7 @@ object AutoBackupManager {
             val unbackedFiles = scanUnbackedMedia(context)
 
             if (unbackedFiles.isEmpty()) {
-                _backupStatus.value = "All photos & videos backed up ☁️"
+ _backupStatus.value ="All photos & videos backed up"
                 AutoBackupPreferences.setLastBackupTime(context, System.currentTimeMillis())
                 return@withContext true
             }
@@ -264,7 +264,7 @@ object AutoBackupManager {
 
             if (successCount > 0) {
                 UploadNotificationManager.showComplete(context, successCount, total)
-                _backupStatus.value = "Backed up $successCount item(s) to Telegram Cloud ☁️"
+ _backupStatus.value ="Backed up $successCount item(s) to Telegram Cloud"
                 TelegramRepository.loadVaultItems(force = true)
             } else {
                 _backupStatus.value = "Auto Backup encountered issues"
@@ -543,7 +543,7 @@ object AutoBackupManager {
 
         AutoBackupPreferences.markMultipleFilesBackedUp(context, allDeviceFiles)
         AutoBackupPreferences.setLastBackupTime(context, System.currentTimeMillis())
-        _backupStatus.value = "Marked ${allDeviceFiles.size} item(s) as backed up ☁️"
+ _backupStatus.value ="Marked ${allDeviceFiles.size} item(s) as backed up"
         return allDeviceFiles.size
     }
 

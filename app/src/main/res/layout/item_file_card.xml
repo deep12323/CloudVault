@@ -56,13 +56,13 @@
                         android:scaleType="centerCrop"
                         android:visibility="gone" />
 
-                    <TextView
+                    <ImageView
                         android:id="@+id/tvFileIcon"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
                         android:layout_gravity="center"
-                        android:text="📄"
-                        android:textSize="22sp" />
+                        android:src="@drawable/ic_upload_file"
+                        app:tint="@color/accent_cyan_bright" />
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 

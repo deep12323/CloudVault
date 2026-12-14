@@ -135,7 +135,7 @@ object TelegramClient {
                 _messageUpdates.tryEmit(update)
                 val targetChatId = TelegramRepository.getCachedTargetChatId()
                 if (targetChatId == null || update.message.chatId == targetChatId) {
-                    TelegramRepository.addOrUpdateMessage(update.message)
+                    TelegramRepository.addOrUpdateMessage(update.message, update.oldMessageId)
                 }
             }
             is TdApi.UpdateMessageSendFailed -> {

@@ -24,13 +24,13 @@
             android:scaleType="centerCrop" />
 
         <!-- Placeholder Icon -->
-        <TextView
+        <ImageView
             android:id="@+id/tvPlaceholderIcon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:layout_gravity="center"
-            android:text="📷"
-            android:textSize="22sp" />
+            android:src="@drawable/ic_upload_photo"
+            app:tint="@color/accent_cyan_bright" />
 
         <!-- Video Play / Icon Badge Overlay -->
         <FrameLayout

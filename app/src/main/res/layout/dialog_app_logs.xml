@@ -96,7 +96,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🔍"
+                    android:text=""
                     android:textSize="14sp" />
 
                 <EditText
@@ -139,7 +139,7 @@
                 android:layout_height="40dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
-                android:text="📋 Copy All"
+ android:text="Copy All"
                 android:textColor="@color/accent_blue_light"
                 android:textSize="12sp"
                 app:backgroundTint="@color/bg_surface_elevated"
@@ -157,7 +157,7 @@
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
                 android:layout_marginEnd="4dp"
-                android:text="🔄 Refresh"
+ android:text="Refresh"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 app:backgroundTint="@color/bg_surface_elevated"
@@ -174,7 +174,7 @@
                 android:layout_height="40dp"
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
-                android:text="🗑️ Clear"
+ android:text="Clear"
                 android:textColor="@color/status_error"
                 android:textSize="12sp"
                 app:backgroundTint="@color/status_error_bg"

@@ -69,6 +69,7 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
     private var currentSpeed: Float = 1.0f
     private var currentThumbnailBmp: android.graphics.Bitmap? = null
     private var isPrepared = false
+    private var hasAudioFocus = false
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val handler = Handler(Looper.getMainLooper())
@@ -304,6 +305,7 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
     }
 
     private fun pauseAudio() {
+        handler.removeCallbacks(progressRunnable)
         if (mediaPlayer?.isPlaying == true) {
             mediaPlayer?.pause()
             AudioPlayerManager.updateState(
@@ -318,16 +320,26 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
     }
 
     private fun resumeAudio() {
+        val player = mediaPlayer
+        if (player == null || !isPrepared) {
+            val track = AudioPlayerManager.currentTrack.value
+            if (track != null) {
+                playTrack(track.fileId, track.title, track.chatId, track.messageId, track.sizeBytes, track.durationSeconds)
+            }
+            return
+        }
         if (requestAudioFocus()) {
-            mediaPlayer?.start()
+            player.start()
+            val pos = runCatching { player.currentPosition.toLong() }.getOrDefault(0L)
             AudioPlayerManager.updateState(
                 playing = true,
                 buffering = false,
-                positionMs = mediaPlayer?.currentPosition?.toLong() ?: 0L,
+                positionMs = pos,
                 durationMs = currentDurationMs
             )
             updatePlaybackState()
             startForeground(NOTIFICATION_ID, buildNotification(isPlaying = true, isBuffering = false))
+            handler.removeCallbacks(progressRunnable)
             handler.post(progressRunnable)
         }
     }
@@ -468,45 +480,56 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
         return builder.build()
     }
 
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                hasAudioFocus = false
+                pauseAudio()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                hasAudioFocus = false
+                pauseAudio()
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                hasAudioFocus = true
+                if (mediaPlayer != null && isPrepared && mediaPlayer?.isPlaying == false) {
+                    resumeAudio()
+                }
+            }
+        }
+    }
+
     private fun requestAudioFocus(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        if (hasAudioFocus) return true
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val attr = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()
-            audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            val req = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(attr)
-                .setOnAudioFocusChangeListener { focusChange ->
-                    when (focusChange) {
-                        AudioManager.AUDIOFOCUS_LOSS -> pauseAudio()
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pauseAudio()
-                        AudioManager.AUDIOFOCUS_GAIN -> resumeAudio()
-                    }
-                }
-                .build()
-            audioManager.requestAudioFocus(audioFocusRequest!!) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                .setOnAudioFocusChangeListener(focusChangeListener)
+                .build().also { audioFocusRequest = it }
+            audioManager.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         } else {
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(
-                { focusChange ->
-                    when (focusChange) {
-                        AudioManager.AUDIOFOCUS_LOSS -> pauseAudio()
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pauseAudio()
-                        AudioManager.AUDIOFOCUS_GAIN -> resumeAudio()
-                    }
-                },
+                focusChangeListener,
                 AudioManager.STREAM_MUSIC,
                 AudioManager.AUDIOFOCUS_GAIN
             ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
+        hasAudioFocus = granted
+        return granted
     }
 
     private fun abandonAudioFocus() {
+        hasAudioFocus = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
         } else {
             @Suppress("DEPRECATION")
-            audioManager.abandonAudioFocus(null)
+            audioManager.abandonAudioFocus(focusChangeListener)
         }
     }
 

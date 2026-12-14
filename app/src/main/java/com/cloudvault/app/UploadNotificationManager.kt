@@ -68,7 +68,7 @@ object UploadNotificationManager {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
-            .setContentTitle("Upload Complete ☁️")
+ .setContentTitle("Upload Complete")
             .setContentText("Successfully uploaded $successCount of $total item(s) to CloudVault")
             .setProgress(0, 0, false)
             .setOngoing(false)

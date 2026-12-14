@@ -18,12 +18,12 @@
         android:paddingBottom="10dp"
         android:background="@color/bg_surface">
 
-        <TextView
+        <ImageView
             android:id="@+id/tvDocIcon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="📄"
-            android:textSize="22sp" />
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_upload_file"
+            app:tint="@color/accent_cyan_bright" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -73,7 +73,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:gravity="center"
-            android:text="🔍"
+            android:text=""
             android:textSize="15sp"
             android:background="?attr/selectableItemBackgroundBorderless" />
 
@@ -94,7 +94,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:gravity="center"
-            android:text="📋"
+            android:text="Copy"
             android:textSize="15sp"
             android:background="?attr/selectableItemBackgroundBorderless" />
 

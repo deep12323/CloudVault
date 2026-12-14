@@ -32,6 +32,7 @@ object DuplicatesDialog {
         if (activity.isFinishing || activity.isDestroyed) return
 
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_duplicates, null)
+        ThemePreferences.applyThemeToView(view, activity)
         val tvDuplicatesSummary: TextView = view.findViewById(R.id.tvDuplicatesSummary)
         val btnCloseDuplicates: TextView = view.findViewById(R.id.btnCloseDuplicates)
         val btnKeepOldest: MaterialButton = view.findViewById(R.id.btnKeepOldest)
@@ -61,7 +62,7 @@ object DuplicatesDialog {
                 tvDuplicatesSummary.text = "No duplicate files found in vault"
                 btnDeleteDuplicates.isEnabled = false
                 btnDeleteDuplicates.alpha = 0.5f
-                btnDeleteDuplicates.text = "🗑 Delete Selected Duplicates"
+ btnDeleteDuplicates.text ="Delete Selected Duplicates"
             } else {
                 layoutEmptyDuplicates.visibility = View.GONE
                 rvDuplicates.visibility = View.VISIBLE
@@ -75,11 +76,11 @@ object DuplicatesDialog {
                 if (selectedCount > 0) {
                     btnDeleteDuplicates.isEnabled = true
                     btnDeleteDuplicates.alpha = 1.0f
-                    btnDeleteDuplicates.text = "🗑 Delete $selectedCount Selected (${CacheManager.formatBytes(selectedSize)})"
+ btnDeleteDuplicates.text ="Delete $selectedCount Selected (${CacheManager.formatBytes(selectedSize)})"
                 } else {
                     btnDeleteDuplicates.isEnabled = false
                     btnDeleteDuplicates.alpha = 0.5f
-                    btnDeleteDuplicates.text = "🗑 Select Duplicates to Delete"
+ btnDeleteDuplicates.text ="Select Duplicates to Delete"
                 }
             }
         }
@@ -152,7 +153,6 @@ object DuplicatesDialog {
                         val success = TelegramRepository.deleteMediaItems(toDelete)
                         withContext(Dispatchers.Main) {
                             if (success) {
-                                Toast.makeText(activity, "Deleted $count duplicate(s)! Reclaimed $sizeStr 🎉", Toast.LENGTH_LONG).show()
                                 selectedItems.clear()
                                 duplicateGroups = DuplicateFinderHelper.findDuplicates(
                                     TelegramRepository.photos.value,
@@ -163,7 +163,6 @@ object DuplicatesDialog {
                                 adapter.updateData(duplicateGroups)
                                 updateUI()
                             } else {
-                                Toast.makeText(activity, "Failed to delete some items", Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -200,13 +199,13 @@ object DuplicatesDialog {
         override fun onBindViewHolder(holder: GroupViewHolder, position: Int) {
             val group = groups[position]
             holder.tvGroupTitle.text = group.title
-            val icon = when (group.previewItem.type) {
-                MediaType.PHOTO -> "📷"
-                MediaType.VIDEO -> "🎬"
-                MediaType.AUDIO -> "🎵"
-                MediaType.DOCUMENT -> "📄"
+            val iconRes = when (group.previewItem.type) {
+                MediaType.PHOTO -> R.drawable.ic_upload_photo
+                MediaType.VIDEO -> R.drawable.ic_upload_video
+                MediaType.AUDIO -> R.drawable.ic_upload_audio
+                MediaType.DOCUMENT -> R.drawable.ic_upload_file
             }
-            holder.tvGroupIcon.text = icon
+            holder.tvGroupIcon.setImageResource(iconRes)
             holder.tvGroupMeta.text = "${group.items.size} copies • Total ${CacheManager.formatBytes(group.totalSizeBytes)}"
             holder.tvGroupWastedBadge.text = "-${CacheManager.formatBytes(group.wastedSizeBytes)}"
 
@@ -253,7 +252,7 @@ object DuplicatesDialog {
         private fun spToFloat(context: Context, sp: Int): Float = sp.toFloat()
 
         class GroupViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-            val tvGroupIcon: TextView = view.findViewById(R.id.tvGroupIcon)
+            val tvGroupIcon: ImageView = view.findViewById(R.id.tvGroupIcon)
             val tvGroupTitle: TextView = view.findViewById(R.id.tvGroupTitle)
             val tvGroupMeta: TextView = view.findViewById(R.id.tvGroupMeta)
             val tvGroupWastedBadge: TextView = view.findViewById(R.id.tvGroupWastedBadge)

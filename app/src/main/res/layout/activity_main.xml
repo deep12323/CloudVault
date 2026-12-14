@@ -67,9 +67,12 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_marginStart="4dp"
-            android:text="⚙️"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
+            android:text=""
+            app:icon="@drawable/ic_settings"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/text_primary"
             app:cornerRadius="12dp"
             app:backgroundTint="@color/bg_surface_elevated"
             app:strokeColor="@color/card_border"
@@ -187,7 +190,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🔄"
+ android:text=""
                 android:textSize="12sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -214,15 +217,30 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:id="@+id/tvTabPhotosLabel"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🖼 PHOTOS"
-                android:textColor="@color/accent_cyan_bright"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:singleLine="true" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <ImageView
+                    android:id="@+id/ivTabPhotosIcon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_upload_photo"
+                    app:tint="@color/accent_cyan_bright" />
+
+                <TextView
+                    android:id="@+id/tvTabPhotosLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:text="PHOTOS"
+                    android:textColor="@color/accent_cyan_bright"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+            </LinearLayout>
 
             <View
                 android:id="@+id/tabPhotosIndicator"
@@ -245,15 +263,30 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:id="@+id/tvTabVideosLabel"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🎬 VIDEOS"
-                android:textColor="@color/tab_inactive"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:singleLine="true" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <ImageView
+                    android:id="@+id/ivTabVideosIcon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_upload_video"
+                    app:tint="@color/tab_inactive" />
+
+                <TextView
+                    android:id="@+id/tvTabVideosLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:text="VIDEOS"
+                    android:textColor="@color/tab_inactive"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+            </LinearLayout>
 
             <View
                 android:id="@+id/tabVideosIndicator"
@@ -276,15 +309,30 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:id="@+id/tvTabAudiosLabel"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🎵 AUDIO"
-                android:textColor="@color/tab_inactive"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:singleLine="true" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <ImageView
+                    android:id="@+id/ivTabAudiosIcon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_upload_audio"
+                    app:tint="@color/tab_inactive" />
+
+                <TextView
+                    android:id="@+id/tvTabAudiosLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:text="AUDIO"
+                    android:textColor="@color/tab_inactive"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+            </LinearLayout>
 
             <View
                 android:id="@+id/tabAudiosIndicator"
@@ -307,15 +355,30 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:id="@+id/tvTabFilesLabel"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="📄 FILES"
-                android:textColor="@color/tab_inactive"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:singleLine="true" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <ImageView
+                    android:id="@+id/ivTabFilesIcon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_upload_file"
+                    app:tint="@color/tab_inactive" />
+
+                <TextView
+                    android:id="@+id/tvTabFilesLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:text="FILES"
+                    android:textColor="@color/tab_inactive"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+            </LinearLayout>
 
             <View
                 android:id="@+id/tabFilesIndicator"
@@ -376,7 +439,7 @@
             android:layout_width="wrap_content"
             android:layout_height="34dp"
             android:layout_marginStart="6dp"
-            android:text="☑ Select"
+ android:text="Select"
             android:textColor="@color/accent_cyan_bright"
             android:textSize="11sp"
             app:cornerRadius="10dp"
@@ -394,7 +457,7 @@
             android:layout_width="wrap_content"
             android:layout_height="34dp"
             android:layout_marginStart="6dp"
-            android:text="📅 Day"
+ android:text="Day"
             android:textColor="@color/text_secondary"
             android:textSize="11sp"
             app:cornerRadius="10dp"
@@ -449,13 +512,13 @@
                 android:background="@drawable/ic_launcher_background"
                 android:backgroundTint="@color/bg_surface_elevated">
 
-                <TextView
-                    android:id="@+id/tvEmptyEmoji"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                <ImageView
+                    android:id="@+id/ivEmptyIcon"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
                     android:layout_gravity="center"
-                    android:text="📷"
-                    android:textSize="40sp" />
+                    android:src="@drawable/ic_upload_photo"
+                    app:tint="@color/accent_cyan_bright" />
             </FrameLayout>
 
             <TextView
@@ -618,13 +681,13 @@
                             android:layout_width="match_parent"
                             android:layout_height="match_parent">
 
-                            <TextView
+                            <ImageView
                                 android:id="@+id/tvMiniPlayerArt"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center"
-                                android:text="🎵"
-                                android:textSize="20sp" />
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_upload_audio"
+                                app:tint="@color/accent_cyan_bright" />
 
                             <ImageView
                                 android:id="@+id/ivMiniPlayerArt"
@@ -767,7 +830,7 @@
                     android:layout_height="46dp"
                     android:layout_weight="1"
                     android:layout_marginStart="6dp"
-                    android:text="🗑 Delete"
+ android:text="Delete"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold"

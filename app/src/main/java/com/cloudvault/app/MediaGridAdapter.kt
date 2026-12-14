@@ -293,7 +293,7 @@ class MediaGridAdapter(
 
     inner class PhotoSquareViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val ivThumbnail: ImageView = itemView.findViewById(R.id.ivThumbnail)
-        private val tvPlaceholderIcon: TextView = itemView.findViewById(R.id.tvPlaceholderIcon)
+        private val tvPlaceholderIcon: ImageView = itemView.findViewById(R.id.tvPlaceholderIcon)
         private val pbThumbLoading: ProgressBar = itemView.findViewById(R.id.pbThumbLoading)
         private val selectionDimOverlay: View? = itemView.findViewById(R.id.selectionDimOverlay)
         private val layoutSelectionCheck: FrameLayout? = itemView.findViewById(R.id.layoutSelectionCheck)
@@ -315,7 +315,9 @@ class MediaGridAdapter(
             viewCheckSelected?.visibility = if (isSelected) View.VISIBLE else View.GONE
 
             badgeVideoOverlay?.visibility = if (item.type == MediaType.VIDEO) View.VISIBLE else View.GONE
-            tvPlaceholderIcon.text = if (item.type == MediaType.VIDEO) "🎬" else "📷"
+            tvPlaceholderIcon.setImageResource(
+                if (item.type == MediaType.VIDEO) R.drawable.ic_upload_video else R.drawable.ic_upload_photo
+            )
 
             ivThumbnail.setImageDrawable(null)
             ivThumbnail.visibility = View.GONE
@@ -394,8 +396,8 @@ class MediaGridAdapter(
 
     inner class MediaViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val ivThumbnail: ImageView = itemView.findViewById(R.id.ivThumbnail)
-        private val tvPlaceholderIcon: TextView = itemView.findViewById(R.id.tvPlaceholderIcon)
-        private val tvBadgeIcon: TextView = itemView.findViewById(R.id.tvBadgeIcon)
+        private val tvPlaceholderIcon: ImageView = itemView.findViewById(R.id.tvPlaceholderIcon)
+        private val tvBadgeIcon: ImageView = itemView.findViewById(R.id.tvBadgeIcon)
         private val badgeVideoOverlay: FrameLayout = itemView.findViewById(R.id.badgeVideoOverlay)
         private val pbThumbLoading: ProgressBar = itemView.findViewById(R.id.pbThumbLoading)
         private val tvMediaTitle: TextView = itemView.findViewById(R.id.tvMediaTitle)
@@ -427,8 +429,8 @@ class MediaGridAdapter(
             tvPlaceholderIcon.visibility = View.VISIBLE
             pbThumbLoading.visibility = View.GONE
 
-            tvPlaceholderIcon.text = "🎬"
-            tvBadgeIcon.text = "🎬"
+            tvPlaceholderIcon.setImageResource(R.drawable.ic_upload_video)
+            tvBadgeIcon.setImageResource(R.drawable.ic_upload_video)
             badgeVideoOverlay.visibility = View.VISIBLE
 
             itemView.setOnClickListener {
@@ -514,7 +516,7 @@ class MediaGridAdapter(
         private val layoutFileIconContainer: com.google.android.material.card.MaterialCardView? = itemView.findViewById(R.id.layoutFileIconContainer)
         private val ivFileThumbnail: ImageView? = itemView.findViewById(R.id.ivFileThumbnail)
         private val tvFileName: TextView = itemView.findViewById(R.id.tvFileName)
-        private val tvFileIcon: TextView? = itemView.findViewById(R.id.tvFileIcon)
+        private val tvFileIcon: ImageView? = itemView.findViewById(R.id.tvFileIcon)
         private val tvFileBadge: TextView = itemView.findViewById(R.id.tvFileBadge)
         private val tvFileSize: TextView = itemView.findViewById(R.id.tvFileSize)
         private val tvFileDate: TextView = itemView.findViewById(R.id.tvFileDate)
@@ -555,12 +557,12 @@ class MediaGridAdapter(
             val isAudio = item.type == MediaType.AUDIO || item.mimeType.startsWith("audio/")
 
             if (tvFileIcon != null) {
-                tvFileIcon.text = when {
-                    isAudio -> "🎵"
-                    item.title.endsWith(".pdf", ignoreCase = true) -> "📄"
-                    TelegramRepository.isZipArchiveFilename(item.title) -> "📦"
-                    else -> "📄"
+                val iconRes = when {
+                    isAudio -> R.drawable.ic_upload_audio
+                    TelegramRepository.isZipArchiveFilename(item.title) -> R.drawable.ic_folder
+                    else -> R.drawable.ic_upload_file
                 }
+                tvFileIcon.setImageResource(iconRes)
             }
 
             // Thumbnail Loading for Audio, PDF, and Documents

@@ -39,7 +39,7 @@ jobs:
         id: prepare_apks
         run: |
           mkdir -p release-apks
-          VERSION="1.0.2"
+          VERSION="1.0.3"
           
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "release-apks/CloudVault-v${VERSION}-arm64-v8a.apk" || true
           cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk "release-apks/CloudVault-v${VERSION}-armeabi-v7a.apk" || true
@@ -72,12 +72,12 @@ jobs:
 
             ### What's New in v${{ steps.prepare_apks.outputs.version }}
 
-            - Redesigned Video Player UI with centered transport controls, top-right PiP/Rotate pills, compact 5-item bottom pill dock, Loop toggle, and no dark vignette gradients
-            - Fixed video player screen lock (hides center controls and reliably unlocks on tap) and removed swipe volume/brightness/seek gestures
-            - Modernized Audio Player UI with pill header, spacious 5-button transport bar, floating utility dock, and **Reverse Queue Order**
-            - Swipeable Photo Viewer (`ViewPager2`) with tap-to-toggle header, swipe-down to dismiss, and Material vector icons
-            - Redesigned Upload to Cloud Vault bottom sheet and added a live in-app upload progress banner
-            - Cleaned up App Settings text clutter and preserved per-tab scroll positions when switching categories
+            - **Full-App Theme Engine**: All 9 themes now apply consistently across every screen, dialog, card, and icon
+            - **Clean Material Vector Icons**: Replaced all emojis and text placeholders (`VID`, `DOC`, `AUD`, `IMG`, `Settings`) with tinted Material vector icons across tabs, cards, settings, and players
+            - **Video Player Polish**: Auto-exit when video finishes playing, removed `"CLOUD VAULT STREAM • VLC ENGINE"` subtitle text, removed swipe volume/brightness/seek gestures, and fixed screen lock/unlock
+            - **Audio Player Fix**: Fixed pause/resume audio focus bug so playback reliably resumes after pausing
+            - **Zero Popups**: Removed all Toast and HUD popups across the entire app
+            - **Duplicate Upload Fix**: Fixed newly uploaded files appearing twice in the list before sync
           files: release-apks/*.apk
           draft: false
           prerelease: false

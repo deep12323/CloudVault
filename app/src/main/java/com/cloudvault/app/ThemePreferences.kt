@@ -4,9 +4,14 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDelegate
 import com.google.android.material.button.MaterialButton
@@ -14,15 +19,15 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.DynamicColors
 
 enum class AppTheme(val id: String, val displayName: String, val icon: String) {
-    SYSTEM_DEFAULT("system", "System Default / Material You", "🎨"),
-    OBSIDIAN_DARK("obsidian", "Obsidian Dark (Default)", "🌌"),
-    AMOLED_BLACK("amoled", "AMOLED Pure Black", "⬛"),
-    LIGHT("light", "Light Mode", "☀️"),
-    MIDNIGHT_PURPLE("midnight_purple", "Midnight Neon Purple", "🔮"),
-    EMERALD_NORD("emerald_nord", "Emerald Forest Green", "🌲"),
-    SUNSET_AMBER("sunset_amber", "Sunset Amber Gold", "🌅"),
-    CRIMSON_ROSE("crimson_rose", "Dracula Crimson Rose", "🌹"),
-    OCEAN_SAPPHIRE("ocean_sapphire", "Ocean Sapphire Blue", "🌊");
+    SYSTEM_DEFAULT("system", "System Default / Material You", ""),
+ OBSIDIAN_DARK("obsidian","Obsidian Dark (Default)",""),
+ AMOLED_BLACK("amoled","AMOLED Pure Black",""),
+ LIGHT("light","Light Mode",""),
+ MIDNIGHT_PURPLE("midnight_purple","Midnight Neon Purple",""),
+ EMERALD_NORD("emerald_nord","Emerald Forest Green",""),
+ SUNSET_AMBER("sunset_amber","Sunset Amber Gold",""),
+ CRIMSON_ROSE("crimson_rose","Dracula Crimson Rose",""),
+ OCEAN_SAPPHIRE("ocean_sapphire","Ocean Sapphire Blue","");
 
     companion object {
         fun fromId(id: String): AppTheme {
@@ -65,7 +70,14 @@ object ThemePreferences {
     }
 
     fun getPalette(context: Context): ThemePalette {
-        return when (getTheme(context)) {
+        val selected = getTheme(context)
+        val effectiveTheme = if (selected == AppTheme.SYSTEM_DEFAULT) {
+            val nightMask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            if (nightMask == Configuration.UI_MODE_NIGHT_NO) AppTheme.LIGHT else AppTheme.OBSIDIAN_DARK
+        } else {
+            selected
+        }
+        return when (effectiveTheme) {
             AppTheme.OBSIDIAN_DARK, AppTheme.SYSTEM_DEFAULT -> ThemePalette(
                 bgDark = Color.parseColor("#080E18"),
                 bgSurface = Color.parseColor("#0F172A"),
@@ -268,6 +280,9 @@ object ThemePreferences {
         val palette = getPalette(activity)
         val decor = activity.window.decorView
 
+        // Apply palette across the entire MainActivity view tree first
+        applyThemeToView(decor, activity)
+
         // 1. Window and Root Backgrounds
         activity.window.decorView.setBackgroundColor(palette.bgDark)
         decor.findViewById<View>(android.R.id.content)?.setBackgroundColor(palette.bgDark)
@@ -295,6 +310,7 @@ object ThemePreferences {
             btn.backgroundTintList = ColorStateList.valueOf(palette.bgSurfaceElevated)
             btn.strokeColor = ColorStateList.valueOf(palette.cardBorder)
             btn.setTextColor(palette.textPrimary)
+            btn.iconTint = ColorStateList.valueOf(palette.textPrimary)
         }
 
         // 5. Action bar buttons
@@ -321,5 +337,99 @@ object ThemePreferences {
 
         // 7. Section Title
         decor.findViewById<TextView>(R.id.tvSectionTitle)?.setTextColor(palette.textPrimary)
+    }
+
+    /**
+     * Recursively applies the active [ThemePalette] to any inflated layout or dialog view hierarchy
+     * so all 9 themes (including AMOLED, Light, Midnight Purple, Emerald, etc.) apply everywhere.
+     */
+    fun applyThemeToView(root: View, context: Context = root.context) {
+        val theme = getTheme(context)
+        if (theme == AppTheme.OBSIDIAN_DARK) return
+        val palette = getPalette(context)
+        applyPaletteRecursive(root, palette)
+    }
+
+    private fun mapColor(color: Int, palette: ThemePalette): Int? {
+        return when (color) {
+            // bg_dark (night & light)
+            Color.parseColor("#080E18"), Color.parseColor("#F8FAFC") -> palette.bgDark
+            // bg_surface / card_bg
+            Color.parseColor("#0F172A"), Color.parseColor("#0D1624"), Color.parseColor("#FFFFFF") -> palette.bgSurface
+            // bg_surface_elevated / divider_color
+            Color.parseColor("#162234"), Color.parseColor("#F1F5F9") -> palette.bgSurfaceElevated
+            // card_border / bg_surface_highlight
+            Color.parseColor("#1E2C3F"), Color.parseColor("#1E2E44"), Color.parseColor("#E2E8F0") -> palette.cardBorder
+            // status_pill_bg
+            Color.parseColor("#102A45"), Color.parseColor("#E0F2FE") -> palette.statusPillBg
+            // accent_cyan / accent_blue
+            Color.parseColor("#38BDF8"), Color.parseColor("#0284C7") -> palette.accentPrimary
+            // accent_cyan_bright / accent_blue_light
+            Color.parseColor("#7DD3FC"), Color.parseColor("#BAE6FD"), Color.parseColor("#0369A1") -> palette.accentBright
+            else -> null
+        }
+    }
+
+    private fun mapTextColor(color: Int, palette: ThemePalette): Int? {
+        return when (color) {
+            Color.parseColor("#FFFFFF"), Color.parseColor("#0F172A") -> palette.textPrimary
+            Color.parseColor("#94A3B8"), Color.parseColor("#475569") -> palette.textSecondary
+            Color.parseColor("#64748B") -> palette.textMuted
+            Color.parseColor("#38BDF8"), Color.parseColor("#0284C7") -> palette.accentPrimary
+            Color.parseColor("#7DD3FC"), Color.parseColor("#BAE6FD"), Color.parseColor("#0369A1") -> palette.accentBright
+            else -> null
+        }
+    }
+
+    private fun applyPaletteRecursive(view: View, palette: ThemePalette) {
+        // Background ColorDrawable
+        (view.background as? ColorDrawable)?.let { cd ->
+            mapColor(cd.color, palette)?.let { view.setBackgroundColor(it) }
+        }
+
+        // BackgroundTintList
+        view.backgroundTintList?.defaultColor?.let { tint ->
+            mapColor(tint, palette)?.let { view.backgroundTintList = ColorStateList.valueOf(it) }
+        }
+
+        when (view) {
+            is MaterialCardView -> {
+                mapColor(view.cardBackgroundColor.defaultColor, palette)?.let {
+                    view.setCardBackgroundColor(it)
+                }
+                view.strokeColorStateList?.defaultColor?.let { stroke ->
+                    mapColor(stroke, palette)?.let { view.strokeColor = it }
+                }
+            }
+            is MaterialButton -> {
+                view.strokeColor?.defaultColor?.let { stroke ->
+                    mapColor(stroke, palette)?.let { view.strokeColor = ColorStateList.valueOf(it) }
+                }
+                mapTextColor(view.currentTextColor, palette)?.let { view.setTextColor(it) }
+            }
+            is TextView -> {
+                mapTextColor(view.currentTextColor, palette)?.let { view.setTextColor(it) }
+                mapTextColor(view.currentHintTextColor, palette)?.let { view.setHintTextColor(it) }
+            }
+            is ImageView -> {
+                view.imageTintList?.defaultColor?.let { tint ->
+                    mapColor(tint, palette)?.let { view.imageTintList = ColorStateList.valueOf(it) }
+                }
+            }
+            is ProgressBar -> {
+                view.indeterminateTintList?.defaultColor?.let { tint ->
+                    mapColor(tint, palette)?.let { view.indeterminateTintList = ColorStateList.valueOf(it) }
+                }
+                view.progressTintList?.defaultColor?.let { tint ->
+                    mapColor(tint, palette)?.let { view.progressTintList = ColorStateList.valueOf(it) }
+                }
+            }
+        }
+
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyPaletteRecursive(view.getChildAt(i), palette)
+            }
+        }
     }
 }

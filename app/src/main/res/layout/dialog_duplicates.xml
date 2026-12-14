@@ -26,7 +26,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="⚡ Duplicate Cleaner"
+ android:text="Duplicate Cleaner"
                 android:textColor="@color/text_primary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
@@ -146,7 +146,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="✨"
+                android:text=""
                 android:textSize="48sp" />
 
             <TextView
@@ -181,7 +181,7 @@
             android:id="@+id/btnDeleteDuplicates"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:text="🗑 Delete Selected Duplicates"
+ android:text="Delete Selected Duplicates"
             android:textColor="#FFFFFF"
             android:textSize="14sp"
             android:textStyle="bold"

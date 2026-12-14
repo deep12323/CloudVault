@@ -402,7 +402,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="⏳"
+                            android:text=""
                             android:textSize="20sp" />
 
                         <LinearLayout
@@ -463,11 +463,11 @@
                         android:padding="12dp"
                         android:background="?attr/selectableItemBackground">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="📦"
-                            android:textSize="20sp" />
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:src="@drawable/ic_folder"
+                            app:tint="@color/accent_cyan_bright" />
 
                         <LinearLayout
                             android:layout_width="0dp"

@@ -30,13 +30,13 @@
                 android:contentDescription="Media Thumbnail" />
 
             <!-- Default Placeholder Icon -->
-            <TextView
+            <ImageView
                 android:id="@+id/tvPlaceholderIcon"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:layout_gravity="center"
-                android:text="📷"
-                android:textSize="28sp" />
+                android:src="@drawable/ic_upload_photo"
+                app:tint="@color/accent_cyan_bright" />
 
             <!-- Badge inside bottom-left of thumbnail -->
             <LinearLayout
@@ -54,13 +54,12 @@
                 android:paddingBottom="2dp"
                 android:gravity="center">
 
-                <TextView
+                <ImageView
                     android:id="@+id/tvBadgeIcon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="📷"
-                    android:textColor="#FFFFFF"
-                    android:textSize="10sp" />
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:src="@drawable/ic_upload_video"
+                    app:tint="#FFFFFF" />
             </LinearLayout>
 
             <!-- Video Play Badge Overlay (center) -->

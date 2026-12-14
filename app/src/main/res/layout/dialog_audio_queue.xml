@@ -63,7 +63,7 @@
             android:id="@+id/btnQueueShuffleAll"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:text="🔀 Shuffle"
+ android:text="Shuffle"
             android:textColor="@color/accent_cyan_bright"
             android:textSize="12sp"
             app:backgroundTint="@color/status_pill_bg"
@@ -102,7 +102,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🔍"
+            android:text=""
             android:textSize="14sp" />
 
         <EditText

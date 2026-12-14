@@ -135,7 +135,7 @@ object DownloadManager {
                     DownloadNotificationManager.showDownloadComplete(
                         appContext,
                         fileId,
-                        "Download Complete 📁",
+"Download Complete",
                         "Saved ${item.title} to Downloads/CloudVault",
                         targetFile,
                         item.mimeType
@@ -190,7 +190,7 @@ object DownloadManager {
                 DownloadNotificationManager.showDownloadProgress(
                     appContext,
                     DownloadNotificationManager.DEFAULT_NOTIFICATION_ID,
-                    "Downloading from CloudVault ⬇️",
+"Downloading from CloudVault ⬇",
                     current,
                     total,
                     "($current/$total) ${item.title}"
@@ -205,7 +205,7 @@ object DownloadManager {
                 DownloadNotificationManager.showDownloadComplete(
                     appContext,
                     DownloadNotificationManager.DEFAULT_NOTIFICATION_ID,
-                    "Batch Download Complete 📁",
+"Batch Download Complete",
                     "Saved $successCount of $total item(s) to Downloads/CloudVault"
                 )
             } else {

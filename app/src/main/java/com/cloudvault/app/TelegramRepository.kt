@@ -55,8 +55,11 @@ object TelegramRepository {
 
     fun getCachedTargetChatId(): Long? = cachedSavedMessagesChatId
 
-    fun addOrUpdateMessage(msg: TdApi.Message) {
-        if (msg.sendingState is TdApi.MessageSendingStateFailed) return
+    fun addOrUpdateMessage(msg: TdApi.Message, oldMessageId: Long = 0L) {
+        if (msg.sendingState is TdApi.MessageSendingStateFailed ||
+            msg.sendingState is TdApi.MessageSendingStatePending) {
+            return
+        }
         val targetChatId = cachedSavedMessagesChatId
         // STRICT CHECK: Reject any message from other chats, groups, or channels!
         if (targetChatId != null && targetChatId != 0L && msg.chatId != targetChatId) {
@@ -66,20 +69,30 @@ object TelegramRepository {
         val videoList = _videos.value.toMutableList()
         val audioList = _audios.value.toMutableList()
         val fileList = _files.value.toMutableList()
+
+        val removedOld = if (oldMessageId != 0L) {
+            val p = photoList.removeAll { it.messageId == oldMessageId }
+            val v = videoList.removeAll { it.messageId == oldMessageId }
+            val a = audioList.removeAll { it.messageId == oldMessageId }
+            val f = fileList.removeAll { it.messageId == oldMessageId }
+            p || v || a || f
+        } else {
+            false
+        }
         val initialCounts = listOf(photoList.size, videoList.size, audioList.size, fileList.size)
 
         parseAndClassifyMessage(msg, photoList, videoList, audioList, fileList)
 
-        if (photoList.size != initialCounts[0]) {
+        if (removedOld || photoList.size != initialCounts[0]) {
             _photos.value = photoList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
         }
-        if (videoList.size != initialCounts[1]) {
+        if (removedOld || videoList.size != initialCounts[1]) {
             _videos.value = videoList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
         }
-        if (audioList.size != initialCounts[2]) {
+        if (removedOld || audioList.size != initialCounts[2]) {
             _audios.value = audioList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
         }
-        if (fileList.size != initialCounts[3]) {
+        if (removedOld || fileList.size != initialCounts[3]) {
             _files.value = fileList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
         }
     }

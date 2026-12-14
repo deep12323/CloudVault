@@ -1063,7 +1063,7 @@ object TelegramStreamingProxy {
                         streamMergedFileRaw(fileIds, sizes, requestedInnerName, rangeHeader, output, isHead, dataOffset)
                         return
                     } else {
-                        TeleflixLogger.log(TAG, "⚠️ ZIP file is COMPRESSED ($methodStr). Direct HTTP video range streaming is not possible for compressed archives. File must be downloaded and extracted.", isError = true)
+ TeleflixLogger.log(TAG,"ZIP file is COMPRESSED ($methodStr). Direct HTTP video range streaming is not possible for compressed archives. File must be downloaded and extracted.", isError = true)
                         output.write("HTTP/1.1 422 Unprocessable Entity\r\nContent-Type: text/plain\r\n\r\nZIP file is compressed ($methodStr). Only STORED (uncompressed) files can be streamed. Please download all parts to extract and play.".toByteArray())
                         output.flush()
                         return
@@ -1169,7 +1169,7 @@ object TelegramStreamingProxy {
                         streamMergedFileRaw(fileIds, sizes, effectiveName, rangeHeader, output, isHead, dataOffset)
                         return
                     } else {
-                        TeleflixLogger.log(TAG, "⚠️ ZIP file is COMPRESSED ($methodStr). Direct HTTP video range streaming is not possible for compressed archives. File must be downloaded and extracted.", isError = true)
+ TeleflixLogger.log(TAG,"ZIP file is COMPRESSED ($methodStr). Direct HTTP video range streaming is not possible for compressed archives. File must be downloaded and extracted.", isError = true)
                         output.write("HTTP/1.1 422 Unprocessable Entity\r\nContent-Type: text/plain\r\n\r\nZIP file is compressed ($methodStr). Only STORED (uncompressed) files can be streamed. Please download all parts to extract and play.".toByteArray())
                         output.flush()
                         return
@@ -1275,7 +1275,7 @@ object TelegramStreamingProxy {
                     zipCompressionCache[primaryFId] = target.compressionMethod
                 }
                 val methodStr = if (target.compressionMethod == 8) "DEFLATE" else "method ${target.compressionMethod}"
-                TeleflixLogger.log(TAG, "⚠️ File '${target.name}' is compressed ($methodStr). Direct HTTP video range streaming is not possible for compressed archives. File must be downloaded and extracted.", isError = true)
+ TeleflixLogger.log(TAG,"File '${target.name}' is compressed ($methodStr). Direct HTTP video range streaming is not possible for compressed archives. File must be downloaded and extracted.", isError = true)
                 output.write("HTTP/1.1 422 Unprocessable Entity\r\nContent-Type: text/plain\r\n\r\nFile '${target.name}' is compressed ($methodStr). Only STORED (uncompressed) files can be streamed. Please download all parts to extract and play.".toByteArray())
                 output.flush()
                 return

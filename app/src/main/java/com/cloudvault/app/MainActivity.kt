@@ -54,9 +54,9 @@ import java.util.Date
 import java.util.Locale
 
 enum class GridZoomLevel(val spanCount: Int, val label: String) {
-    DAY(3, "📅 Day"),
-    MONTH(5, "📆 Month"),
-    YEAR(9, "🗓️ Year")
+ DAY(3,"Day"),
+ MONTH(5,"Month"),
+ YEAR(9,"Year")
 }
 
 enum class VaultSortOrder(val label: String) {
@@ -109,7 +109,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rvMediaGrid: RecyclerView
     private lateinit var fastScroller: FastScrollerView
     private lateinit var layoutEmptyState: LinearLayout
-    private lateinit var tvEmptyEmoji: TextView
+    private lateinit var ivEmptyIcon: ImageView
     private lateinit var tvEmptyTitle: TextView
     private lateinit var tvEmptySubtitle: TextView
     private lateinit var pbLoading: ProgressBar
@@ -123,7 +123,7 @@ class MainActivity : AppCompatActivity() {
     // Mini Audio Player views
     private lateinit var cardMiniPlayer: MaterialCardView
     private lateinit var layoutMiniPlayerContent: LinearLayout
-    private lateinit var tvMiniPlayerArt: TextView
+    private lateinit var tvMiniPlayerArt: ImageView
     private lateinit var ivMiniPlayerArt: ImageView
     private lateinit var tvMiniPlayerTitle: TextView
     private lateinit var tvMiniPlayerSubtitle: TextView
@@ -267,7 +267,6 @@ class MainActivity : AppCompatActivity() {
             val selected = mediaAdapter.getSelectedItems().toList()
             if (selected.isEmpty()) return@setOnClickListener
             val count = selected.size
-            Toast.makeText(this, "Downloading $count item(s) to Downloads/CloudVault... ⬇️", Toast.LENGTH_LONG).show()
             mediaAdapter.clearSelection()
 
             DownloadManager.startBatchDownload(
@@ -275,11 +274,6 @@ class MainActivity : AppCompatActivity() {
                 selected,
                 onComplete = { successCount, total ->
                     lifecycleScope.launch(Dispatchers.Main) {
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Saved $successCount of $total item(s) to Downloads/CloudVault! 📁",
-                            Toast.LENGTH_LONG
-                        ).show()
                     }
                 }
             )
@@ -299,9 +293,7 @@ class MainActivity : AppCompatActivity() {
                         pbLoading.visibility = View.GONE
                         mediaAdapter.clearSelection()
                         if (success) {
-                            Toast.makeText(this@MainActivity, "Deleted ${selected.size} item(s) 🗑️", Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(this@MainActivity, "Failed to delete some items", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -337,7 +329,7 @@ class MainActivity : AppCompatActivity() {
         rvMediaGrid = findViewById(R.id.rvMediaGrid)
         fastScroller = findViewById(R.id.fastScroller)
         layoutEmptyState = findViewById(R.id.layoutEmptyState)
-        tvEmptyEmoji = findViewById(R.id.tvEmptyEmoji)
+        ivEmptyIcon = findViewById(R.id.ivEmptyIcon)
         tvEmptyTitle = findViewById(R.id.tvEmptyTitle)
         tvEmptySubtitle = findViewById(R.id.tvEmptySubtitle)
         pbLoading = findViewById(R.id.pbLoading)
@@ -378,7 +370,6 @@ class MainActivity : AppCompatActivity() {
             if (TelegramClient.authState.value !is TelegramAuthState.Ready) {
                 showSettingsDialog()
             } else {
-                Toast.makeText(this, "Refreshing Vault...", Toast.LENGTH_SHORT).show()
                 lifecycleScope.launch {
                     TelegramRepository.loadVaultItems(force = true)
                 }
@@ -566,13 +557,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSortDialog() {
         val options = arrayOf(
-            "🕒 Newest First (Default)",
-            "⏳ Oldest First",
-            "🔤 Name (A to Z)",
-            "🔠 Name (Z to A)",
-            "📊 Size (Largest First)",
-            "📉 Size (Smallest First)",
-            "⚡ Clean Duplicate Media..."
+"Newest First (Default)",
+"Oldest First",
+"Name (A to Z)",
+"Name (Z to A)",
+"Size (Largest First)",
+"Size (Smallest First)",
+"Clean Duplicate Media..."
         )
         val sortOrders = arrayOf(
             VaultSortOrder.NEWEST,
@@ -617,7 +608,7 @@ class MainActivity : AppCompatActivity() {
             val count = selected.size
             tvSelectionCount.text = "$count item${if (count != 1) "s" else ""} selected"
             btnDownloadSelected.text = "⬇ Download ($count)"
-            btnDeleteSelected.text = "🗑 Delete ($count)"
+ btnDeleteSelected.text ="Delete ($count)"
             val visible = getCurrentVisibleMediaItems()
             btnSelectAll.text = if (count >= visible.size && visible.isNotEmpty()) "Deselect All" else "Select All"
         }
@@ -846,16 +837,24 @@ class MainActivity : AppCompatActivity() {
         val transparent = getColor(android.R.color.transparent)
 
         // Reset Tab Styles
-        tvTabPhotosLabel.setTextColor(if (category == MediaType.PHOTO) accentBright else tabInactive)
+        val photosColor = if (category == MediaType.PHOTO) accentBright else tabInactive
+        tvTabPhotosLabel.setTextColor(photosColor)
+        findViewById<ImageView>(R.id.ivTabPhotosIcon)?.imageTintList = android.content.res.ColorStateList.valueOf(photosColor)
         tabPhotosIndicator.setBackgroundColor(if (category == MediaType.PHOTO) accentPrimary else transparent)
 
-        tvTabVideosLabel.setTextColor(if (category == MediaType.VIDEO) accentBright else tabInactive)
+        val videosColor = if (category == MediaType.VIDEO) accentBright else tabInactive
+        tvTabVideosLabel.setTextColor(videosColor)
+        findViewById<ImageView>(R.id.ivTabVideosIcon)?.imageTintList = android.content.res.ColorStateList.valueOf(videosColor)
         tabVideosIndicator.setBackgroundColor(if (category == MediaType.VIDEO) accentPrimary else transparent)
 
-        tvTabAudiosLabel.setTextColor(if (category == MediaType.AUDIO) accentBright else tabInactive)
+        val audiosColor = if (category == MediaType.AUDIO) accentBright else tabInactive
+        tvTabAudiosLabel.setTextColor(audiosColor)
+        findViewById<ImageView>(R.id.ivTabAudiosIcon)?.imageTintList = android.content.res.ColorStateList.valueOf(audiosColor)
         tabAudiosIndicator.setBackgroundColor(if (category == MediaType.AUDIO) accentPrimary else transparent)
 
-        tvTabFilesLabel.setTextColor(if (category == MediaType.DOCUMENT) accentBright else tabInactive)
+        val filesColor = if (category == MediaType.DOCUMENT) accentBright else tabInactive
+        tvTabFilesLabel.setTextColor(filesColor)
+        findViewById<ImageView>(R.id.ivTabFilesIcon)?.imageTintList = android.content.res.ColorStateList.valueOf(filesColor)
         tabFilesIndicator.setBackgroundColor(if (category == MediaType.DOCUMENT) accentPrimary else transparent)
 
         tvSectionTitle.text = when (category) {
@@ -932,28 +931,28 @@ class MainActivity : AppCompatActivity() {
             layoutEmptyState.visibility = View.VISIBLE
             rvMediaGrid.visibility = View.GONE
             if (searchQuery.isNotBlank()) {
-                tvEmptyEmoji.text = "🔍"
+                ivEmptyIcon.setImageResource(R.drawable.ic_search)
                 tvEmptyTitle.text = "No Results Found"
                 tvEmptySubtitle.text = "No items matched your search \"$searchQuery\"."
             } else {
                 when (currentCategory) {
                     MediaType.PHOTO -> {
-                        tvEmptyEmoji.text = "📷"
+                        ivEmptyIcon.setImageResource(R.drawable.ic_upload_photo)
                         tvEmptyTitle.text = "No Photos Found"
                         tvEmptySubtitle.text = "Photos sent to your Telegram Saved Messages will appear here."
                     }
                     MediaType.VIDEO -> {
-                        tvEmptyEmoji.text = "🎬"
+                        ivEmptyIcon.setImageResource(R.drawable.ic_upload_video)
                         tvEmptyTitle.text = "No Videos Found"
                         tvEmptySubtitle.text = "Videos in your Telegram Cloud will appear here ready to stream."
                     }
                     MediaType.AUDIO -> {
-                        tvEmptyEmoji.text = "🎵"
+                        ivEmptyIcon.setImageResource(R.drawable.ic_upload_audio)
                         tvEmptyTitle.text = "No Audio Found"
                         tvEmptySubtitle.text = "Audio files and music in your Telegram Vault will appear here."
                     }
                     MediaType.DOCUMENT -> {
-                        tvEmptyEmoji.text = "📄"
+                        ivEmptyIcon.setImageResource(R.drawable.ic_upload_file)
                         tvEmptyTitle.text = "No Files Found"
                         tvEmptySubtitle.text = "Documents and files from your Telegram Vault will appear here."
                     }
@@ -968,6 +967,7 @@ class MainActivity : AppCompatActivity() {
     private fun showUploadChoiceDialog() {
         val sheetDialog = BottomSheetDialog(this)
         val sheetView = LayoutInflater.from(this).inflate(R.layout.dialog_upload_choice, null)
+        ThemePreferences.applyThemeToView(sheetView, this)
         sheetDialog.setContentView(sheetView)
 
         sheetView.findViewById<TextView>(R.id.btnCloseUploadSheet)?.setOnClickListener {
@@ -1067,10 +1067,8 @@ class MainActivity : AppCompatActivity() {
             withContext(Dispatchers.Main) {
                 cardUploadProgress?.visibility = View.GONE
                 if (successCount > 0) {
-                    Toast.makeText(this@MainActivity, "Uploaded $successCount of $total item(s) to Telegram Cloud! ☁️", Toast.LENGTH_LONG).show()
                     switchCategory(mediaType)
                 } else {
-                    Toast.makeText(this@MainActivity, "Failed to upload selected item(s)", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1111,20 +1109,19 @@ class MainActivity : AppCompatActivity() {
     private fun showItemPopupMenu(item: VaultMediaItem, anchorView: View) {
         val popup = androidx.appcompat.widget.PopupMenu(this, anchorView)
         popup.menu.add(0, 1, 0, "⬇ Download")
-        popup.menu.add(0, 2, 1, "🗑 Delete")
-        popup.menu.add(0, 3, 2, "☑ Select")
+ popup.menu.add(0, 2, 1,"Delete")
+ popup.menu.add(0, 3, 2,"Select")
         if (item.type == MediaType.VIDEO) {
             popup.menu.add(0, 4, 3, "▶ Play Video")
         } else if (item.type == MediaType.AUDIO) {
             popup.menu.add(0, 4, 3, "▶ Play Audio")
         } else if (item.type == MediaType.DOCUMENT && DocumentViewerDialog.isViewableDocument(item.title, item.mimeType)) {
-            popup.menu.add(0, 5, 3, "👁 View Document")
+ popup.menu.add(0, 5, 3,"View Document")
         }
 
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 1 -> {
-                    Toast.makeText(this, "Downloading ${item.title} to Downloads/CloudVault...", Toast.LENGTH_SHORT).show()
                     DownloadManager.startDownload(this, item)
                     true
                 }
@@ -1136,9 +1133,7 @@ class MainActivity : AppCompatActivity() {
                             lifecycleScope.launch {
                                 val success = TelegramRepository.deleteMediaItems(listOf(item))
                                 if (success) {
-                                    Toast.makeText(this@MainActivity, "Deleted 🗑️", Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(this@MainActivity, "Failed to delete item", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -1315,7 +1310,6 @@ class MainActivity : AppCompatActivity() {
                     lifecycleScope.launch {
                         val success = TelegramRepository.deleteMediaItems(listOf(currentItem))
                         if (success) {
-                            Toast.makeText(this@MainActivity, "Deleted photo 🗑️", Toast.LENGTH_SHORT).show()
                             photos.removeAt(pos)
                             if (photos.isEmpty()) {
                                 dialog.dismiss()
@@ -1324,7 +1318,6 @@ class MainActivity : AppCompatActivity() {
                                 updateHeaderForIndex(vpPhotoPager.currentItem)
                             }
                         } else {
-                            Toast.makeText(this@MainActivity, "Failed to delete photo", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -1335,7 +1328,6 @@ class MainActivity : AppCompatActivity() {
         btnDownloadPhoto.setOnClickListener {
             val currentItem = photos.getOrNull(vpPhotoPager.currentItem) ?: return@setOnClickListener
             DownloadManager.startDownload(this, currentItem)
-            Toast.makeText(this, "Downloading ${currentItem.title} to Downloads/CloudVault...", Toast.LENGTH_SHORT).show()
         }
 
         dialog.show()
@@ -1349,7 +1341,6 @@ class MainActivity : AppCompatActivity() {
             .setMessage("Size: ${item.formattedSize}\nType: ${item.mimeType}\n\nWould you like to download this file to your device?")
             .setPositiveButton("Download") { _, _ ->
                 DownloadManager.startDownload(this, item)
-                Toast.makeText(this, "Downloading ${item.title}...", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -1376,7 +1367,6 @@ class MainActivity : AppCompatActivity() {
 
         } catch (e: Throwable) {
             android.util.Log.e("MainActivity", "Failed to launch in-app VLC player", e)
-            Toast.makeText(this, "Playback Error: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1410,7 +1400,6 @@ class MainActivity : AppCompatActivity() {
                     }
                     is TelegramAuthState.Error -> {
                         tvStatus.text = "Status: Error (${state.message})"
-                        Toast.makeText(this@MainActivity, state.message, Toast.LENGTH_LONG).show()
                         if (state.message.contains("Phone error", ignoreCase = true) ||
                             state.message.contains("PHONE_NUMBER", ignoreCase = true) ||
                             state.message.contains("API_ID", ignoreCase = true)) {
@@ -1469,8 +1458,8 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
 
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_settings, null)
+        ThemePreferences.applyThemeToView(dialogView, this)
         val cardOptionTheme: MaterialCardView = dialogView.findViewById(R.id.cardOptionTheme)
-        val tvSettingsThemeIcon: TextView = dialogView.findViewById(R.id.tvSettingsThemeIcon)
         val tvSettingsThemeBadge: TextView = dialogView.findViewById(R.id.tvSettingsThemeBadge)
 
         val cardOptionDuplicates: MaterialCardView = dialogView.findViewById(R.id.cardOptionDuplicates)
@@ -1509,7 +1498,6 @@ class MainActivity : AppCompatActivity() {
 
         fun updateThemeSummary() {
             val currentTheme = ThemePreferences.getTheme(this@MainActivity)
-            tvSettingsThemeIcon.text = currentTheme.icon
             tvSettingsThemeBadge.text = when (currentTheme) {
                 AppTheme.SYSTEM_DEFAULT -> "MONET"
                 AppTheme.OBSIDIAN_DARK -> "DARK"
@@ -1634,11 +1622,9 @@ class MainActivity : AppCompatActivity() {
             if (apiId > 0 && hashStr.isNotBlank()) {
                 TdlibManager.saveApiId(this, apiId)
                 TdlibManager.saveApiHash(this, hashStr)
-                Toast.makeText(this, "Credentials saved! Connecting...", Toast.LENGTH_SHORT).show()
                 TelegramClient.sendTdlibParameters(applicationContext)
                 dialog.dismiss()
             } else {
-                Toast.makeText(this, "Please enter valid API ID and API Hash", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -1666,6 +1652,7 @@ class MainActivity : AppCompatActivity() {
 
         try {
             val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_video_settings, null)
+            ThemePreferences.applyThemeToView(dialogView, this)
             val btnBack: TextView = dialogView.findViewById(R.id.btnBackFromVideoSettings)
             val btnClose: TextView = dialogView.findViewById(R.id.btnCloseVideoSettings)
             val layoutVideoBufferSize: LinearLayout = dialogView.findViewById(R.id.layoutVideoBufferSize)
@@ -1689,7 +1676,6 @@ class MainActivity : AppCompatActivity() {
             switchVideoAutoResume.setOnCheckedChangeListener { _, isChecked ->
                 PlayerPreferences.setAutoResumeEnabled(this, isChecked)
                 val msg = if (isChecked) "Auto-resume playback enabled" else "Auto-resume playback disabled"
-                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                 onUpdated()
             }
 
@@ -1726,7 +1712,6 @@ class MainActivity : AppCompatActivity() {
                 val chosenMb = options[which]
                 PlayerPreferences.setBufferSizeMb(this, chosenMb)
                 TelegramStreamingProxy.setPrefetchMb(chosenMb.toLong())
-                Toast.makeText(this, "Buffer size set to ${labels[which]}", Toast.LENGTH_SHORT).show()
                 onUpdated()
                 dialog.dismiss()
             }
@@ -1739,6 +1724,7 @@ class MainActivity : AppCompatActivity() {
 
         try {
             val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_app_logs, null)
+            ThemePreferences.applyThemeToView(dialogView, this)
             val btnLogsBack: TextView = dialogView.findViewById(R.id.btnLogsBack)
             val btnLogsClose: TextView = dialogView.findViewById(R.id.btnLogsClose)
             val tvLogsContent: TextView = dialogView.findViewById(R.id.tvLogsContent)
@@ -1811,12 +1797,10 @@ class MainActivity : AppCompatActivity() {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 val clip = ClipData.newPlainText("CloudVault Diagnostic Logs", logsToCopy)
                 clipboard?.setPrimaryClip(clip)
-                Toast.makeText(this, "Logs copied to clipboard 📋", Toast.LENGTH_SHORT).show()
             }
 
             btnRefreshLogs.setOnClickListener {
                 refreshLogDisplay()
-                Toast.makeText(this, "Logs refreshed 🔄", Toast.LENGTH_SHORT).show()
             }
 
             btnClearLogs.setOnClickListener {
@@ -1826,7 +1810,6 @@ class MainActivity : AppCompatActivity() {
                     .setPositiveButton("Clear") { _, _ ->
                         TeleflixLogger.clearLogs()
                         refreshLogDisplay()
-                        Toast.makeText(this, "Logs cleared 🗑️", Toast.LENGTH_SHORT).show()
                     }
                     .setNegativeButton("Cancel", null)
                     .show()
@@ -1838,7 +1821,6 @@ class MainActivity : AppCompatActivity() {
             dialog.show()
         } catch (e: Throwable) {
             android.util.Log.e("MainActivity", "Failed to show logs dialog", e)
-            Toast.makeText(this, "Error opening logs: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1846,6 +1828,7 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
 
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_cache_manager, null)
+        ThemePreferences.applyThemeToView(dialogView, this)
         val btnCacheBack: TextView = dialogView.findViewById(R.id.btnCacheBack)
         val btnCacheClose: TextView = dialogView.findViewById(R.id.btnCacheClose)
         val donutStorageChart: StorageDonutChartView = dialogView.findViewById(R.id.donutStorageChart)
@@ -2012,7 +1995,6 @@ class MainActivity : AppCompatActivity() {
                 )
                 pbCacheLoading.visibility = View.GONE
                 renderStats(updated)
-                Toast.makeText(this@MainActivity, "Cache cleared successfully! 🧹", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -2023,6 +2005,7 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
 
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_autobackup_settings, null)
+        ThemePreferences.applyThemeToView(dialogView, this)
         val switchAutoBackup: SwitchMaterial = dialogView.findViewById(R.id.switchAutoBackup)
         val switchBackupVideos: SwitchMaterial? = dialogView.findViewById(R.id.switchBackupVideos)
         val switchWifiOnly: SwitchMaterial = dialogView.findViewById(R.id.switchWifiOnly)
@@ -2039,7 +2022,7 @@ class MainActivity : AppCompatActivity() {
         switchBackupVideos?.isChecked = AutoBackupPreferences.isBackupVideosEnabled(this)
         switchWifiOnly.isChecked = AutoBackupPreferences.isWifiOnly(this)
         tvBackupStatus.text = if (isBackupOn) {
-            "Auto Backup is ON • Real-time observer & background sync active ☁️"
+"Auto Backup is ON • Real-time observer & background sync active"
         } else {
             "Auto Backup is OFF • Tap switch to automatically sync photos & videos"
         }
@@ -2047,21 +2030,18 @@ class MainActivity : AppCompatActivity() {
         switchAutoBackup.setOnCheckedChangeListener { _, isChecked ->
             AutoBackupManager.enableAutoBackup(this, isChecked)
             tvBackupStatus.text = if (isChecked) {
-                "Auto Backup is ON • Real-time observer & background sync active ☁️"
+"Auto Backup is ON • Real-time observer & background sync active"
             } else {
                 "Auto Backup is OFF • Tap switch to automatically sync photos & videos"
             }
-            Toast.makeText(this, if (isChecked) "Auto Backup enabled!" else "Auto Backup disabled", Toast.LENGTH_SHORT).show()
         }
 
         switchBackupVideos?.setOnCheckedChangeListener { _, isChecked ->
             AutoBackupPreferences.setBackupVideosEnabled(this, isChecked)
-            Toast.makeText(this, if (isChecked) "Video backup enabled" else "Video backup disabled (photos & files only)", Toast.LENGTH_SHORT).show()
         }
 
         switchWifiOnly.setOnCheckedChangeListener { _, isChecked ->
             AutoBackupPreferences.setWifiOnly(this, isChecked)
-            Toast.makeText(this, if (isChecked) "Backup set to Wi-Fi only" else "Backup set to Wi-Fi + Mobile Data", Toast.LENGTH_SHORT).show()
         }
 
         btnSelectFolders.setOnClickListener {
@@ -2091,19 +2071,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnBackupNow.setOnClickListener {
-            Toast.makeText(this, "Scanning device for unbacked photos & videos...", Toast.LENGTH_SHORT).show()
             AutoBackupManager.triggerImmediateSync(this)
         }
 
         btnIndexCloudMedia?.setOnClickListener {
-            Toast.makeText(this, "Indexing Cloud Vault to prevent duplicate backups...", Toast.LENGTH_SHORT).show()
             lifecycleScope.launch(Dispatchers.IO) {
                 if (TelegramClient.authState.value is TelegramAuthState.Ready) {
                     TelegramRepository.loadVaultItems()
                 }
                 val unbacked = AutoBackupManager.scanUnbackedMedia(this@MainActivity)
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Cloud index refreshed! Found ${unbacked.size} unbacked item(s).", Toast.LENGTH_LONG).show()
                     tvBackupStatus.text = "${unbacked.size} item(s) need backup • Tap 'Back Up Now' to sync"
                 }
             }
@@ -2117,8 +2094,7 @@ class MainActivity : AppCompatActivity() {
                     lifecycleScope.launch(Dispatchers.IO) {
                         val count = AutoBackupManager.markAllCurrentMediaAsBackedUp(this@MainActivity)
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, "Marked $count device item(s) as backed up! ☁️", Toast.LENGTH_LONG).show()
-                            tvBackupStatus.text = "All current device media marked as backed up ☁️"
+ tvBackupStatus.text ="All current device media marked as backed up"
                         }
                     }
                 }
@@ -2155,7 +2131,6 @@ class MainActivity : AppCompatActivity() {
             val folders = AutoBackupManager.scanAvailableFolders(this@MainActivity)
             if (folders.isEmpty()) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "No media folders found on device", Toast.LENGTH_SHORT).show()
                 }
                 return@launch
             }
@@ -2202,7 +2177,6 @@ class MainActivity : AppCompatActivity() {
                 btnSave.setOnClickListener {
                     val selectedBucketIds = folders.filter { it.isSelected }.map { it.bucketId }.toSet()
                     AutoBackupPreferences.setSelectedBucketIds(this@MainActivity, selectedBucketIds)
-                    Toast.makeText(this@MainActivity, "Backup folders updated (${selectedBucketIds.size} folders)", Toast.LENGTH_SHORT).show()
                     dialog.dismiss()
                 }
 
@@ -2232,10 +2206,8 @@ class MainActivity : AppCompatActivity() {
         builder.setPositiveButton("Send Code") { _, _ ->
             val phone = input.text.toString().trim()
             if (phone.isNotBlank()) {
-                Toast.makeText(this, "Requesting code for $phone...", Toast.LENGTH_SHORT).show()
                 TelegramClient.setPhoneNumber(phone)
             } else {
-                Toast.makeText(this, "Please enter a valid phone number", Toast.LENGTH_SHORT).show()
             }
         }
         builder.setNegativeButton("Cancel", null)
@@ -2263,12 +2235,10 @@ class MainActivity : AppCompatActivity() {
         builder.setPositiveButton("Submit Code") { _, _ ->
             val code = input.text.toString().trim()
             if (code.isNotBlank()) {
-                Toast.makeText(this, "Verifying code...", Toast.LENGTH_SHORT).show()
                 TelegramClient.checkCode(code)
             }
         }
         builder.setNeutralButton("Resend Code") { _, _ ->
-            Toast.makeText(this, "Requesting new code...", Toast.LENGTH_SHORT).show()
             TelegramClient.resendCode()
         }
         builder.setNegativeButton("Change Phone") { _, _ ->
@@ -2298,7 +2268,6 @@ class MainActivity : AppCompatActivity() {
         builder.setPositiveButton("Submit Password") { _, _ ->
             val pass = input.text.toString().trim()
             if (pass.isNotBlank()) {
-                Toast.makeText(this, "Verifying password...", Toast.LENGTH_SHORT).show()
                 TelegramClient.checkPassword(pass)
             }
         }

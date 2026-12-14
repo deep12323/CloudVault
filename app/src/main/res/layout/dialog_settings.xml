@@ -59,12 +59,11 @@
                 android:gravity="center_vertical"
                 android:padding="16dp">
 
-                <TextView
-                    android:id="@+id/tvSettingsThemeIcon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🎨"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_palette"
+                    app:tint="@color/accent_cyan_bright" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -121,11 +120,11 @@
                 android:gravity="center_vertical"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="⚡"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_duplicates"
+                    app:tint="@color/accent_cyan_bright" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -182,11 +181,11 @@
                 android:gravity="center_vertical"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="📸"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_backup"
+                    app:tint="@color/accent_cyan_bright" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -243,11 +242,11 @@
                 android:gravity="center_vertical"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="💾"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_storage"
+                    app:tint="@color/accent_cyan_bright" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -304,11 +303,11 @@
                 android:gravity="center_vertical"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🎬"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_upload_video"
+                    app:tint="@color/accent_cyan_bright" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -365,11 +364,11 @@
                 android:gravity="center_vertical"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="📋"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_logs"
+                    app:tint="@color/accent_cyan_bright" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -432,11 +431,11 @@
                     android:padding="16dp"
                     android:background="?attr/selectableItemBackground">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="🔑"
-                        android:textSize="20sp" />
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_key"
+                        app:tint="@color/accent_cyan_bright" />
 
                     <TextView
                         android:layout_width="0dp"

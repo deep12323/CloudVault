@@ -23,6 +23,7 @@ import android.webkit.WebView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -63,7 +64,8 @@ object DocumentViewerDialog {
         if (activity.isFinishing || activity.isDestroyed) return
 
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_document_viewer, null)
-        val tvDocIcon: TextView = view.findViewById(R.id.tvDocIcon)
+        ThemePreferences.applyThemeToView(view, activity)
+        val tvDocIcon: ImageView = view.findViewById(R.id.tvDocIcon)
         val tvDocTitle: TextView = view.findViewById(R.id.tvDocTitle)
         val tvDocSubtitle: TextView = view.findViewById(R.id.tvDocSubtitle)
         val btnDocOrientation: TextView = view.findViewById(R.id.btnDocOrientation)
@@ -102,14 +104,7 @@ object DocumentViewerDialog {
         tvDocTitle.text = item.title
         tvDocSubtitle.text = "${ext.uppercase()} • ${item.formattedSize}"
 
-        when (ext) {
-            "pdf" -> tvDocIcon.text = "📕"
-            "epub" -> tvDocIcon.text = "📚"
-            "md", "markdown" -> tvDocIcon.text = "📝"
-            "json", "xml", "html", "csv" -> tvDocIcon.text = "📊"
-            in CODE_EXTENSIONS -> tvDocIcon.text = "💻"
-            else -> tvDocIcon.text = "📄"
-        }
+        tvDocIcon.setImageResource(R.drawable.ic_upload_file)
 
         val dialog = Dialog(activity, R.style.Theme_CloudVault_Dialog_Fullscreen)
         dialog.setContentView(view)
@@ -117,7 +112,6 @@ object DocumentViewerDialog {
         btnDocClose.setOnClickListener { dialog.dismiss() }
         btnDocDownload.setOnClickListener {
             DownloadManager.startDownload(activity, item)
-            Toast.makeText(activity, "Downloading ${item.title}...", Toast.LENGTH_SHORT).show()
         }
 
         var fullLoadedText = ""
@@ -178,11 +172,6 @@ object DocumentViewerDialog {
                 ViewPager2.ORIENTATION_VERTICAL
             }
             btnDocOrientation.text = if (isHorizontalOrientation) "↔" else "↕"
-            Toast.makeText(
-                activity,
-                if (isHorizontalOrientation) "Horizontal Swipe Mode" else "Vertical Scroll Mode",
-                Toast.LENGTH_SHORT
-            ).show()
         }
 
         // Click on page indicator to Jump to Page
@@ -202,7 +191,6 @@ object DocumentViewerDialog {
                     if (pageNum != null && pageNum in 1..totalPdfPages) {
                         vpPdfPages.setCurrentItem(pageNum - 1, true)
                     } else {
-                        Toast.makeText(activity, "Invalid page number", Toast.LENGTH_SHORT).show()
                     }
                 }
                 .setNegativeButton("Cancel", null)
@@ -236,9 +224,7 @@ object DocumentViewerDialog {
             if (fullLoadedText.isNotBlank()) {
                 val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText(item.title, fullLoadedText))
-                Toast.makeText(activity, "Copied content to clipboard! 📋", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(activity, "No text content to copy", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -448,13 +434,11 @@ object DocumentViewerDialog {
                 } else {
                     withContext(Dispatchers.Main) {
                         layoutDocLoading.visibility = View.GONE
-                        Toast.makeText(activity, "Could not load file contents from Telegram Cloud", Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (e: Throwable) {
                 withContext(Dispatchers.Main) {
                     layoutDocLoading.visibility = View.GONE
-                    Toast.makeText(activity, "Failed to preview document: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }

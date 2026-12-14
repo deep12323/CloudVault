@@ -132,12 +132,12 @@
                         android:gravity="center"
                         android:orientation="vertical">
 
-                        <TextView
+                        <ImageView
                             android:id="@+id/tvAudioArtEmoji"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="🎵"
-                            android:textSize="80sp" />
+                            android:layout_width="76dp"
+                            android:layout_height="76dp"
+                            android:src="@drawable/ic_upload_audio"
+                            app:tint="@color/accent_cyan_bright" />
 
                         <TextView
                             android:id="@+id/tvAudioVisualizerBars"
@@ -260,13 +260,13 @@
             android:gravity="center_vertical|center_horizontal">
 
             <!-- Shuffle Button -->
-            <TextView
+            <ImageView
                 android:id="@+id/btnAudioShuffle"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
-                android:gravity="center"
-                android:text="🔀"
-                android:textSize="19sp"
+                android:padding="11dp"
+                android:src="@drawable/ic_shuffle"
+                app:tint="@color/text_secondary"
                 android:background="?attr/selectableItemBackgroundBorderless" />
 
             <View
@@ -325,13 +325,13 @@
                 android:layout_weight="1" />
 
             <!-- Repeat Button -->
-            <TextView
+            <ImageView
                 android:id="@+id/btnAudioRepeat"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
-                android:gravity="center"
-                android:text="🔁"
-                android:textSize="19sp"
+                android:padding="11dp"
+                android:src="@drawable/ic_repeat"
+                app:tint="@color/text_secondary"
                 android:background="?attr/selectableItemBackgroundBorderless" />
         </LinearLayout>
 
@@ -376,7 +376,7 @@
                     android:layout_height="38dp"
                     android:layout_weight="1"
                     android:layout_marginStart="4dp"
-                    android:text="⚡ 1.0x"
+ android:text="1.0x"
                     android:textColor="@color/text_primary"
                     android:textSize="12sp"
                     android:textStyle="bold"
@@ -395,7 +395,7 @@
                     android:layout_weight="1"
                     android:layout_marginStart="6dp"
                     android:layout_marginEnd="6dp"
-                    android:text="🌙 Sleep"
+ android:text="Sleep"
                     android:textColor="@color/text_primary"
                     android:textSize="12sp"
                     app:backgroundTint="@color/bg_surface_elevated"
@@ -412,7 +412,7 @@
                     android:layout_height="38dp"
                     android:layout_weight="1.2"
                     android:layout_marginEnd="4dp"
-                    android:text="📋 Queue"
+ android:text="Queue"
                     android:textColor="@color/accent_cyan_bright"
                     android:textSize="12sp"
                     android:textStyle="bold"

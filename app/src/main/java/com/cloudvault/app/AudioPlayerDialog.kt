@@ -39,6 +39,7 @@ object AudioPlayerDialog {
         val currentTrack = AudioPlayerManager.currentTrack.value ?: return
 
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_audio_player, null)
+        ThemePreferences.applyThemeToView(view, activity)
         val btnCloseAudioPlayer: TextView = view.findViewById(R.id.btnCloseAudioPlayer)
         val btnAudioQueue: TextView = view.findViewById(R.id.btnAudioQueue)
         val tvAudioHeaderTrackIndex: TextView = view.findViewById(R.id.tvAudioHeaderTrackIndex)
@@ -50,14 +51,14 @@ object AudioPlayerDialog {
         val sbAudioProgress: SeekBar = view.findViewById(R.id.sbAudioProgress)
         val tvAudioCurrentTime: TextView = view.findViewById(R.id.tvAudioCurrentTime)
         val tvAudioTotalTime: TextView = view.findViewById(R.id.tvAudioTotalTime)
-        val btnAudioShuffle: TextView = view.findViewById(R.id.btnAudioShuffle)
+        val btnAudioShuffle: ImageView = view.findViewById(R.id.btnAudioShuffle)
         val btnAudioRewind10: TextView = view.findViewById(R.id.btnAudioRewind10)
         val btnAudioPrevTrack: TextView = view.findViewById(R.id.btnAudioPrevTrack)
         val cardAudioPlayPause: MaterialCardView = view.findViewById(R.id.cardAudioPlayPause)
         val tvAudioPlayPauseIcon: TextView = view.findViewById(R.id.tvAudioPlayPauseIcon)
         val btnAudioNextTrack: TextView = view.findViewById(R.id.btnAudioNextTrack)
         val btnAudioForward10: TextView = view.findViewById(R.id.btnAudioForward10)
-        val btnAudioRepeat: TextView = view.findViewById(R.id.btnAudioRepeat)
+        val btnAudioRepeat: ImageView = view.findViewById(R.id.btnAudioRepeat)
 
         val btnAudioSpeedPill: MaterialButton = view.findViewById(R.id.btnAudioSpeedPill)
         val btnAudioSleepPill: MaterialButton = view.findViewById(R.id.btnAudioSleepPill)
@@ -173,7 +174,7 @@ object AudioPlayerDialog {
                     val idx = queue.indexOfFirst { it.fileId == track.fileId }
                     if (idx >= 0 && queue.isNotEmpty()) {
                         tvAudioHeaderTrackIndex.text = "Track ${idx + 1} of ${queue.size}"
-                        btnAudioQueuePill.text = "📋 Queue (${queue.size})"
+ btnAudioQueuePill.text ="Queue (${queue.size})"
                     }
 
                     // Check cached artwork or load asynchronously
@@ -212,8 +213,8 @@ object AudioPlayerDialog {
 
         lifecycleOwner?.lifecycleScope?.launch {
             AudioPlayerManager.isShuffle.collectLatest { shuffle ->
-                btnAudioShuffle.alpha = if (shuffle) 1.0f else 0.35f
-                btnAudioShuffle.setTextColor(
+                btnAudioShuffle.alpha = if (shuffle) 1.0f else 0.45f
+                btnAudioShuffle.imageTintList = android.content.res.ColorStateList.valueOf(
                     if (shuffle) activity.getColor(R.color.accent_cyan_bright) else activity.getColor(R.color.text_secondary)
                 )
             }
@@ -221,8 +222,8 @@ object AudioPlayerDialog {
 
         lifecycleOwner?.lifecycleScope?.launch {
             AudioPlayerManager.isRepeat.collectLatest { repeat ->
-                btnAudioRepeat.alpha = if (repeat) 1.0f else 0.35f
-                btnAudioRepeat.setTextColor(
+                btnAudioRepeat.alpha = if (repeat) 1.0f else 0.45f
+                btnAudioRepeat.imageTintList = android.content.res.ColorStateList.valueOf(
                     if (repeat) activity.getColor(R.color.accent_cyan_bright) else activity.getColor(R.color.text_secondary)
                 )
             }
@@ -230,16 +231,16 @@ object AudioPlayerDialog {
 
         lifecycleOwner?.lifecycleScope?.launch {
             AudioPlayerManager.playbackSpeed.collectLatest { speed ->
-                btnAudioSpeedPill.text = "⚡ ${speed}x"
+ btnAudioSpeedPill.text ="${speed}x"
             }
         }
 
         lifecycleOwner?.lifecycleScope?.launch {
             AudioPlayerManager.sleepTimerMinutes.collectLatest { minutes ->
                 if (minutes != null && minutes > 0) {
-                    btnAudioSleepPill.text = "🌙 ${minutes}m"
+ btnAudioSleepPill.text ="${minutes}m"
                 } else {
-                    btnAudioSleepPill.text = "🌙 Sleep"
+ btnAudioSleepPill.text ="Sleep"
                 }
             }
         }
@@ -271,7 +272,7 @@ object AudioPlayerDialog {
         val minutes = arrayOf(null, 15, 30, 45, 60)
 
         AlertDialog.Builder(activity)
-            .setTitle("🌙 Sleep Timer")
+ .setTitle("Sleep Timer")
             .setItems(options) { _, which ->
                 AudioPlayerManager.setSleepTimer(activity, minutes[which])
             }
@@ -284,6 +285,7 @@ object AudioPlayerDialog {
         if (queue.isEmpty()) return
 
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_audio_queue, null)
+        ThemePreferences.applyThemeToView(view, activity)
         val tvQueueCount: TextView = view.findViewById(R.id.tvQueueCount)
         val btnQueueReverseOrder: MaterialButton = view.findViewById(R.id.btnQueueReverseOrder)
         val btnQueueShuffleAll: MaterialButton = view.findViewById(R.id.btnQueueShuffleAll)
