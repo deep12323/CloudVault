@@ -4,17 +4,17 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.util.Log
-import java.text.SimpleDateFormat
-import java.util.*
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentLinkedQueue
 
 object TeleflixLogger {
     private const val MAX_LOG_ENTRIES = 800
     private val logQueue = ConcurrentLinkedQueue<String>()
-    private val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    private val dateFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
 
     fun log(tag: String, message: String, isError: Boolean = false) {
-        val timestamp = dateFormat.format(Date())
+        val timestamp = LocalTime.now().format(dateFormatter)
         val entry = "[$timestamp] [$tag] $message"
         
         if (isError) {

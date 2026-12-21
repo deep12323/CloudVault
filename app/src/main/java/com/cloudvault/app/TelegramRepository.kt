@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,35 +66,35 @@ object TelegramRepository {
         if (targetChatId != null && targetChatId != 0L && msg.chatId != targetChatId) {
             return
         }
-        val photoList = _photos.value.toMutableList()
-        val videoList = _videos.value.toMutableList()
-        val audioList = _audios.value.toMutableList()
-        val fileList = _files.value.toMutableList()
-
-        val removedOld = if (oldMessageId != 0L) {
-            val p = photoList.removeAll { it.messageId == oldMessageId }
-            val v = videoList.removeAll { it.messageId == oldMessageId }
-            val a = audioList.removeAll { it.messageId == oldMessageId }
-            val f = fileList.removeAll { it.messageId == oldMessageId }
-            p || v || a || f
-        } else {
-            false
-        }
-        val initialCounts = listOf(photoList.size, videoList.size, audioList.size, fileList.size)
-
+        val photoList = mutableListOf<VaultMediaItem>()
+        val videoList = mutableListOf<VaultMediaItem>()
+        val audioList = mutableListOf<VaultMediaItem>()
+        val fileList = mutableListOf<VaultMediaItem>()
         parseAndClassifyMessage(msg, photoList, videoList, audioList, fileList)
 
-        if (removedOld || photoList.size != initialCounts[0]) {
-            _photos.value = photoList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
+        if (oldMessageId != 0L || photoList.isNotEmpty()) {
+            _photos.update { cur ->
+                val list = if (oldMessageId != 0L) cur.filterNot { it.messageId == oldMessageId } else cur
+                (list + photoList).distinctBy { it.id }.sortedByDescending { it.dateAdded }
+            }
         }
-        if (removedOld || videoList.size != initialCounts[1]) {
-            _videos.value = videoList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
+        if (oldMessageId != 0L || videoList.isNotEmpty()) {
+            _videos.update { cur ->
+                val list = if (oldMessageId != 0L) cur.filterNot { it.messageId == oldMessageId } else cur
+                (list + videoList).distinctBy { it.id }.sortedByDescending { it.dateAdded }
+            }
         }
-        if (removedOld || audioList.size != initialCounts[2]) {
-            _audios.value = audioList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
+        if (oldMessageId != 0L || audioList.isNotEmpty()) {
+            _audios.update { cur ->
+                val list = if (oldMessageId != 0L) cur.filterNot { it.messageId == oldMessageId } else cur
+                (list + audioList).distinctBy { it.id }.sortedByDescending { it.dateAdded }
+            }
         }
-        if (removedOld || fileList.size != initialCounts[3]) {
-            _files.value = fileList.distinctBy { it.id }.sortedByDescending { it.dateAdded }
+        if (oldMessageId != 0L || fileList.isNotEmpty()) {
+            _files.update { cur ->
+                val list = if (oldMessageId != 0L) cur.filterNot { it.messageId == oldMessageId } else cur
+                (list + fileList).distinctBy { it.id }.sortedByDescending { it.dateAdded }
+            }
         }
     }
 
@@ -499,6 +500,7 @@ object TelegramRepository {
         val totalFileSize = File(finalUploadPath).length()
         val inputFile = TdApi.InputFileLocal(finalUploadPath)
 
+        var tempThumbFile: File? = null
         val inputContent: TdApi.InputMessageContent = when (actualMediaType) {
             MediaType.PHOTO -> TdApi.InputMessagePhoto().apply {
                 val inputPhoto = TdApi.InputPhoto().apply {
@@ -515,8 +517,9 @@ object TelegramRepository {
                     supportsStreaming = true
 
                     // Extract thumbnail and metadata from video
+                    var retriever: android.media.MediaMetadataRetriever? = null
                     try {
-                        val retriever = android.media.MediaMetadataRetriever()
+                        retriever = android.media.MediaMetadataRetriever()
                         retriever.setDataSource(localPath)
                         val durationStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
                         val widthStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
@@ -528,16 +531,18 @@ object TelegramRepository {
 
                         val frame = retriever.getFrameAtTime(1000000) ?: retriever.frameAtTime
                         if (frame != null) {
-                            val thumbDir = File(targetFile.parentFile ?: File(localPath).parentFile, "thumbs").apply { if (!exists()) mkdirs() }
+                            val thumbDir = File(CloudVaultApp.instance.cacheDir, "thumbs").apply { if (!exists()) mkdirs() }
                             val thumbFile = File(thumbDir, "thumb_${System.currentTimeMillis()}.jpg")
+                            tempThumbFile = thumbFile
                             FileOutputStream(thumbFile).use { out ->
                                 frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
                             }
                             thumbnail = TdApi.InputThumbnail(TdApi.InputFileLocal(thumbFile.absolutePath), frame.width, frame.height)
                         }
-                        retriever.release()
                     } catch (e: Throwable) {
                         Log.w(TAG, "Failed to extract video thumbnail", e)
+                    } finally {
+                        try { retriever?.release() } catch (_: Throwable) {}
                     }
                 }
                 video = inputVideo
@@ -550,19 +555,22 @@ object TelegramRepository {
             MediaType.AUDIO -> TdApi.InputMessageAudio().apply {
                 val inputAudio = TdApi.InputAudio().apply {
                     audio = inputFile
+                    var retriever: android.media.MediaMetadataRetriever? = null
                     try {
-                        val retriever = android.media.MediaMetadataRetriever()
-                        retriever.setDataSource(localPath)
-                        val durationStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
-                        val titleStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)
-                        val artistStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                        val r = android.media.MediaMetadataRetriever()
+                        retriever = r
+                        r.setDataSource(localPath)
+                        val durationStr = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                        val titleStr = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)
+                        val artistStr = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST)
 
                         duration = (durationStr?.toLongOrNull() ?: 0L).let { (it / 1000).toInt() }
                         title = titleStr?.ifBlank { targetFile.name } ?: targetFile.name
                         performer = artistStr ?: ""
-                        retriever.release()
                     } catch (e: Throwable) {
                         title = targetFile.name
+                    } finally {
+                        try { retriever?.release() } catch (_: Throwable) {}
                     }
                 }
                 audio = inputAudio
@@ -697,6 +705,7 @@ object TelegramRepository {
             if (isCompressedTemp) {
                 runCatching { File(finalUploadPath).delete() }
             }
+            tempThumbFile?.let { runCatching { it.delete() } }
         }
     }
 

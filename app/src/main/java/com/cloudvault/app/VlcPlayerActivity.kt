@@ -410,7 +410,7 @@ class VlcPlayerActivity : AppCompatActivity() {
                 add("--http-reconnect")
                 add("--network-caching=2000")
                 add("--file-caching=2000")
-                add("-vv")
+                if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) add("-vv")
             }
 
             val vlc = LibVLC(this, options)
@@ -771,20 +771,25 @@ class VlcPlayerActivity : AppCompatActivity() {
         }
     }
 
+    private var sleepTimerRunnable: Runnable? = null
+
     private fun showSleepTimerDialog() {
         val options = arrayOf("15 Minutes", "30 Minutes", "45 Minutes", "60 Minutes", "Cancel Timer")
         AlertDialog.Builder(this)
             .setTitle("Sleep Timer")
             .setItems(options) { _, which ->
+                sleepTimerRunnable?.let { hideHandler.removeCallbacks(it) }
+                sleepTimerRunnable = null
                 if (which < 4) {
                     val minutes = arrayOf(15, 30, 45, 60)[which]
-                    hideHandler.postDelayed({
+                    val runnable = Runnable {
                         try {
                             mediaPlayer?.pause()
                             finish()
                         } catch (_: Throwable) {}
-                    }, minutes * 60 * 1000L)
-                } else {
+                    }
+                    sleepTimerRunnable = runnable
+                    hideHandler.postDelayed(runnable, minutes * 60 * 1000L)
                 }
             }
             .show()

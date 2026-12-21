@@ -84,6 +84,7 @@ class MediaGridAdapter(
     }
 
     fun toggleSelection(item: VaultMediaItem) {
+        val wasSelectionMode = isSelectionMode
         if (selectedItemIds.contains(item.id)) {
             selectedItemIds.remove(item.id)
             selectedItemsMap.remove(item.id)
@@ -99,7 +100,12 @@ class MediaGridAdapter(
             onSelectionChangedListener?.invoke(emptySet())
         } else {
             isSelectionMode = true
-            notifyDataSetChanged()
+            if (!wasSelectionMode) {
+                notifyDataSetChanged()
+            } else {
+                val pos = items.indexOfFirst { it is VaultDisplayItem.Media && it.item.id == item.id }
+                if (pos >= 0) notifyItemChanged(pos) else notifyDataSetChanged()
+            }
             onSelectionChangedListener?.invoke(getSelectedItems())
         }
     }
@@ -566,6 +572,8 @@ class MediaGridAdapter(
             }
 
             // Thumbnail Loading for Audio, PDF, and Documents
+            val boundItemId = item.id
+            itemView.tag = boundItemId
             ivFileThumbnail?.setImageDrawable(null)
             ivFileThumbnail?.visibility = View.GONE
             tvFileIcon?.visibility = View.VISIBLE
@@ -583,9 +591,11 @@ class MediaGridAdapter(
                             withContext(Dispatchers.Main) {
                                 bitmapCache.put(item.thumbnailFileId, bmp)
                                 if (item.fileId > 0) bitmapCache.put(item.fileId, bmp)
-                                ivFileThumbnail?.setImageBitmap(bmp)
-                                ivFileThumbnail?.visibility = View.VISIBLE
-                                tvFileIcon?.visibility = View.GONE
+                                if (itemView.tag == boundItemId) {
+                                    ivFileThumbnail?.setImageBitmap(bmp)
+                                    ivFileThumbnail?.visibility = View.VISIBLE
+                                    tvFileIcon?.visibility = View.GONE
+                                }
                             }
                         }
                     }
@@ -602,9 +612,11 @@ class MediaGridAdapter(
                         if (bmp != null) {
                             withContext(Dispatchers.Main) {
                                 if (item.fileId > 0) bitmapCache.put(item.fileId, bmp)
-                                ivFileThumbnail?.setImageBitmap(bmp)
-                                ivFileThumbnail?.visibility = View.VISIBLE
-                                tvFileIcon?.visibility = View.GONE
+                                if (itemView.tag == boundItemId) {
+                                    ivFileThumbnail?.setImageBitmap(bmp)
+                                    ivFileThumbnail?.visibility = View.VISIBLE
+                                    tvFileIcon?.visibility = View.GONE
+                                }
                             }
                         }
                     }

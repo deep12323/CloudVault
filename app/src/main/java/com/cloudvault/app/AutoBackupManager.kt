@@ -550,7 +550,8 @@ object AutoBackupManager {
     private fun copyUriToCache(context: Context, uri: Uri, fileName: String): File? {
         return try {
             val dir = File(context.cacheDir, "autobackup_temp").apply { if (!exists()) mkdirs() }
-            val temp = File(dir, fileName)
+            val safeName = CacheManager.sanitizeFileName(fileName, "backup_file")
+            val temp = File(dir, safeName)
             context.contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(temp).use { output ->
                     input.copyTo(output)

@@ -396,6 +396,8 @@ object AudioPlayerDialog {
             holder.tvQueueTrackSubtitle.text = "$ext • ${item.formattedSize}$durStr"
 
             // Thumbnail in queue row
+            val boundItemId = item.id
+            holder.itemView.tag = boundItemId
             val cached = (if (item.thumbnailFileId > 0) MediaGridAdapter.bitmapCache.get(item.thumbnailFileId) else null)
                 ?: (if (item.fileId > 0) MediaGridAdapter.bitmapCache.get(item.fileId) else null)
 
@@ -409,7 +411,7 @@ object AudioPlayerDialog {
                 scope.launch(Dispatchers.IO) {
                     val thumb = AudioThumbnailHelper.getThumbnailBitmap(item)
                     withContext(Dispatchers.Main) {
-                        if (thumb != null && holder.adapterPosition == position) {
+                        if (thumb != null && holder.itemView.tag == boundItemId) {
                             holder.ivQueueTrackThumb.setImageBitmap(thumb)
                             holder.ivQueueTrackThumb.visibility = View.VISIBLE
                             holder.tvTrackIndex.visibility = View.GONE

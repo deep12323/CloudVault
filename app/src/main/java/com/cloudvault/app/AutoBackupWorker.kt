@@ -16,7 +16,20 @@ class AutoBackupWorker(
             return@withContext Result.success()
         }
 
+        if (TelegramClient.authState.value !is TelegramAuthState.Ready) {
+            TelegramClient.initialize(applicationContext)
+            var waited = 0
+            while (TelegramClient.authState.value !is TelegramAuthState.Ready && waited < 30) {
+                if (TelegramClient.authState.value is TelegramAuthState.Error) {
+                    break
+                }
+                kotlinx.coroutines.delay(500)
+                waited++
+            }
+        }
+
         val success = AutoBackupManager.performBackupSync(applicationContext)
+        CacheManager.enforceRetention(applicationContext)
         if (success) {
             Result.success()
         } else {

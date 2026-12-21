@@ -39,6 +39,7 @@ object TelegramStreamingProxy {
     private val activeSeekProbes = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     private val latestActiveStreamReqId = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private val activeFileJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+    private val pendingCancelJobs = java.util.concurrent.ConcurrentHashMap<Int, Job>()
     private val activeDownloadWindows = java.util.concurrent.ConcurrentHashMap<Int, Pair<Long, Long>>()
     private val lastDownloadRequestOffset = java.util.concurrent.ConcurrentHashMap<Int, Long>()
     private val lastDownloadRequestTime = java.util.concurrent.ConcurrentHashMap<Int, Long>()
@@ -264,7 +265,8 @@ object TelegramStreamingProxy {
     fun start() {
         if (serverSocket != null) return
         port = findFreePort()
-        serverSocket = ServerSocket(port)
+        val loopbackV4 = java.net.InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        serverSocket = ServerSocket(port, 50, loopbackV4)
         running = true
         Log.d(TAG, "Streaming proxy starting on port $port")
 
@@ -545,9 +547,11 @@ object TelegramStreamingProxy {
         val currentJob = kotlin.coroutines.coroutineContext[Job]
 
         try {
+            pendingCancelJobs.remove(fileId)?.cancel()
             val prev = lastStreamedFileId
             if (prev != null && prev != fileId) {
                 TeleflixLogger.log(TAG, "New file requested ($fileId), cancelling active jobs for old file ($prev)")
+                pendingCancelJobs.remove(prev)?.cancel()
                 activeFileJobs.remove("file_$prev")?.cancel()
                 if (!DownloadManager.isFileIdActive(prev)) {
                     runCatching {
@@ -700,7 +704,6 @@ object TelegramStreamingProxy {
                     output.flush()
                     offset += bytes.size
                     m.totalBytesServed += bytes.size
-                    m.chunksOk++
                 } catch (e: Exception) {
                     m.exitReason = "client_disconnect"
                     break
@@ -728,10 +731,15 @@ object TelegramStreamingProxy {
                     activeStreamRequests.remove(fileId)
                     // 5-second grace period: do NOT cancel TDLib download immediately.
                     // Media players often open header/probe requests that close right before starting full playback.
-                    scope.launch {
+                    pendingCancelJobs.remove(fileId)?.cancel()
+                    lateinit var cancelJob: Job
+                    cancelJob = scope.launch {
                         delay(5000L)
                         val currentRequests = activeStreamRequests[fileId]
-                        if ((currentRequests == null || currentRequests.isEmpty()) && !DownloadManager.isFileIdActive(fileId)) {
+                        if ((currentRequests == null || currentRequests.isEmpty()) &&
+                            activeFileJobs["file_$fileId"] == null &&
+                            !DownloadManager.isFileIdActive(fileId)
+                        ) {
                             activeDownloadWindows.remove(fileId)
                             TeleflixLogger.log(TAG, "No active streams remaining for fileId=$fileId after 5s grace period, cancelling TDLib background download")
                             runCatching {
@@ -739,6 +747,8 @@ object TelegramStreamingProxy {
                             }
                         }
                     }
+                    pendingCancelJobs[fileId] = cancelJob
+                    cancelJob.invokeOnCompletion { pendingCancelJobs.remove(fileId, cancelJob) }
                 }
             }
         }
@@ -1853,8 +1863,12 @@ object TelegramStreamingProxy {
                     }
                 }
 
-                // Re-trigger DownloadFile on attempt 0, when not actively downloading, or on periodic check
-                if (attempts == 0 || !isDownloading || attempts % 40 == 0) {
+                // Re-trigger DownloadFile only when not actively downloading, stalled (>5s without data),
+                // or when attempt 0 falls outside the active download window (avoids duplicate force triggers).
+                val currentWindow = activeDownloadWindows[activeFileId] ?: activeDownloadWindows[fileId]
+                val isOutsideWindow = currentWindow == null || offset < currentWindow.first || offset >= currentWindow.second
+                val isStalled = attempts >= 100 && attempts % 100 == 0
+                if (!isDownloading || isStalled || (attempts == 0 && isOutsideWindow)) {
                     metrics?.chunksRetried = (metrics?.chunksRetried ?: 0) + 1
                     val fileInfo = getFileInfo(activeFileId)
                     val totalSize = fileInfo?.second?.takeIf { it > 0 } ?: fileInfo?.third?.takeIf { it > 0 } ?: 0L
@@ -1862,7 +1876,6 @@ object TelegramStreamingProxy {
                     val safeLimit = calculateSafeTdlibLimit(alignedOffset, totalSize, prefetchSizeMb, limit)
 
                     // A real stall is when ReadFilePart gets no data for >5 seconds (attempts >= 100 with 50ms polling = ~5s)
-                    val isStalled = attempts >= 100 && attempts % 100 == 0
                     if (isStalled) {
                         TeleflixLogger.log(TAG, "downloadChunk stall check for fileId=$activeFileId offset=$offset at attempt $attempts. Resetting TDLib stream & refreshing message location...")
                         val refreshed = refreshFileId(activeFileId, force = true)
@@ -1881,7 +1894,7 @@ object TelegramStreamingProxy {
                         lastDownloadRequestTime.remove(fileId)
                     }
 
-                    val forceRequest = (attempts == 0 || isStalled || !isDownloading)
+                    val forceRequest = (isStalled || !isDownloading || isOutsideWindow)
                     triggerTdlibDownload(activeFileId, alignedOffset, safeLimit, force = forceRequest)
 
                     val winEnd = if (safeLimit == 0L) Long.MAX_VALUE else alignedOffset + safeLimit
@@ -1928,7 +1941,8 @@ object TelegramStreamingProxy {
     }
 
     private fun findFreePort(): Int {
-        ServerSocket(0).use { return it.localPort }
+        val loopbackV4 = java.net.InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        ServerSocket(0, 50, loopbackV4).use { return it.localPort }
     }
 
     private fun isCacheEnabled(): Boolean {

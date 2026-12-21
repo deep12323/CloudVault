@@ -213,15 +213,17 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
         isPrepared = false
 
         val currentTrack = AudioPlayerManager.currentTrack.value
-        if (currentTrack != null) {
+        if (currentTrack != null && currentTrack.fileId == fileId) {
             serviceScope.launch(Dispatchers.IO) {
                 val bmp = AudioThumbnailHelper.getThumbnailBitmap(currentTrack)
-                if (bmp != null && currentFileId == fileId) {
-                    currentThumbnailBmp = bmp
+                if (bmp != null) {
                     withContext(Dispatchers.Main) {
-                        updateMetadata()
-                        if (isPrepared && mediaPlayer?.isPlaying == true) {
-                            startForeground(NOTIFICATION_ID, buildNotification(isPlaying = true, isBuffering = false))
+                        if (currentFileId == fileId) {
+                            currentThumbnailBmp = bmp
+                            updateMetadata()
+                            if (isPrepared && mediaPlayer?.isPlaying == true) {
+                                startForeground(NOTIFICATION_ID, buildNotification(isPlaying = true, isBuffering = false))
+                            }
                         }
                     }
                 }
@@ -263,6 +265,7 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
     }
 
     override fun onPrepared(mp: MediaPlayer?) {
+        if (mp != null && mp !== mediaPlayer) return
         isPrepared = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && currentSpeed != 1.0f) {
             runCatching {
@@ -285,6 +288,7 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
     }
 
     override fun onCompletion(mp: MediaPlayer?) {
+        if (mp != null && mp !== mediaPlayer) return
         if (AudioPlayerManager.isRepeat.value) {
             seekAudio(0L)
             mp?.start()
@@ -294,6 +298,7 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
     }
 
     override fun onError(mp: MediaPlayer?, what: Int, extra: Int): Boolean {
+        if (mp != null && mp !== mediaPlayer) return true
         TeleflixLogger.log("AudioPlayerService", "MediaPlayer error: what=$what extra=$extra", isError = true)
         AudioPlayerManager.updateState(playing = false, buffering = false, positionMs = 0L, durationMs = currentDurationMs)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -370,6 +375,10 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
         isPrepared = false
         mediaPlayer?.apply {
             runCatching {
+                setOnPreparedListener(null)
+                setOnCompletionListener(null)
+                setOnErrorListener(null)
+                setOnBufferingUpdateListener(null)
                 if (isPlaying) stop()
                 reset()
                 release()

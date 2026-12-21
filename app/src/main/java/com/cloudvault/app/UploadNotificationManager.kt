@@ -10,7 +10,7 @@ object UploadNotificationManager {
 
     private const val CHANNEL_ID = "cloudvault_uploads"
     private const val CHANNEL_NAME = "CloudVault Uploads"
-    private const val NOTIFICATION_ID = 2001
+    private const val NOTIFICATION_ID = 2002
 
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -39,7 +39,8 @@ jobs:
         id: prepare_apks
         run: |
           mkdir -p release-apks
-          VERSION="1.0.3"
+          VERSION=$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION="${VERSION:-1.0.4}"
           
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "release-apks/CloudVault-v${VERSION}-arm64-v8a.apk" || true
           cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk "release-apks/CloudVault-v${VERSION}-armeabi-v7a.apk" || true
@@ -56,7 +57,7 @@ jobs:
           path: release-apks/*.apk
 
       - name: Create Clean GitHub Release
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.prepare_apks.outputs.version }}
@@ -72,12 +73,11 @@ jobs:
 
             ### What's New in v${{ steps.prepare_apks.outputs.version }}
 
-            - **Full-App Theme Engine**: All 9 themes now apply consistently across every screen, dialog, card, and icon
-            - **Clean Material Vector Icons**: Replaced all emojis and text placeholders (`VID`, `DOC`, `AUD`, `IMG`, `Settings`) with tinted Material vector icons across tabs, cards, settings, and players
-            - **Video Player Polish**: Auto-exit when video finishes playing, removed `"CLOUD VAULT STREAM • VLC ENGINE"` subtitle text, removed swipe volume/brightness/seek gestures, and fixed screen lock/unlock
-            - **Audio Player Fix**: Fixed pause/resume audio focus bug so playback reliably resumes after pausing
-            - **Zero Popups**: Removed all Toast and HUD popups across the entire app
-            - **Duplicate Upload Fix**: Fixed newly uploaded files appearing twice in the list before sync
+            - **Audio Player Playback Fix**: Stopped thumbnail loading from opening full `/file/` streaming requests while scrolling or playing, which previously cancelled active playback, choked TDLib, and caused `MediaPlayer error: what=1 extra=-2147483648`
+            - **Album Art Deduplication & Caching**: Added in-flight request deduplication, TTL negative caching, lower TDLib thumbnail priority, local-only embedded artwork extraction, and view-holder tagging in the audio list and queue
+            - **Streaming Proxy Stability**: Removed duplicate `DownloadFile` force triggers on stream start, serialized 5s grace-period cancellation jobs, guarded stale `MediaPlayer` callbacks, and fixed double-counted chunk metrics
+            - **Security & Hardening**: Restricted local streaming proxy to loopback with token auth, scoped cleartext HTTP to localhost via `network_security_config.xml`, disabled Android backup, hardened WebView/EPUB viewer, and sanitized download/backup filenames
+            - **Stability & Performance**: Moved list filtering/sorting off the main thread, enforced cache retention policy, fixed upload/audio notification ID collision, prevented stale VLC sleep timer callbacks, and fixed potential resource leaks
           files: release-apks/*.apk
           draft: false
           prerelease: false

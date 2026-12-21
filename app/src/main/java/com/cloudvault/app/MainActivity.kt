@@ -350,6 +350,10 @@ class MainActivity : AppCompatActivity() {
 
             // Initialize Auto Backup (Background Worker + Realtime Media Observer)
             AutoBackupManager.initialize(applicationContext)
+
+            lifecycleScope.launch(Dispatchers.IO) {
+                CacheManager.enforceRetention(applicationContext)
+            }
         } catch (e: Throwable) {
             android.util.Log.e("MainActivity", "App init exception", e)
             tvStatus.text = "Init Warning: ${e.message}"
@@ -884,48 +888,60 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var displayUpdateJob: kotlinx.coroutines.Job? = null
+
     private fun updateDisplayedItems() {
-        val rawItems = when (currentCategory) {
+        val category = currentCategory
+        val queryStr = searchQuery
+        val sortOrder = currentSortOrder
+        val zoomLevel = currentZoomLevel
+
+        val rawItems = when (category) {
             MediaType.PHOTO -> TelegramRepository.photos.value
             MediaType.VIDEO -> TelegramRepository.videos.value
             MediaType.AUDIO -> TelegramRepository.audios.value
             MediaType.DOCUMENT -> TelegramRepository.files.value
         }
 
-        val filteredItems = if (searchQuery.isNotBlank()) {
-            val query = searchQuery.lowercase()
-            rawItems.filter { it.title.lowercase().contains(query) }
-        } else {
-            rawItems
-        }
+        displayUpdateJob?.cancel()
+        displayUpdateJob = lifecycleScope.launch {
+            val (items, displayItems) = withContext(Dispatchers.Default) {
+                val filteredItems = if (queryStr.isNotBlank()) {
+                    val query = queryStr.lowercase()
+                    rawItems.filter { it.title.lowercase().contains(query) }
+                } else {
+                    rawItems
+                }
 
-        val items = when (currentSortOrder) {
-            VaultSortOrder.NEWEST -> filteredItems.sortedByDescending { it.dateAdded }
-            VaultSortOrder.OLDEST -> filteredItems.sortedBy { it.dateAdded }
-            VaultSortOrder.NAME_ASC -> filteredItems.sortedBy { it.title.lowercase() }
-            VaultSortOrder.NAME_DESC -> filteredItems.sortedByDescending { it.title.lowercase() }
-            VaultSortOrder.SIZE_DESC -> filteredItems.sortedByDescending { it.sizeBytes }
-            VaultSortOrder.SIZE_ASC -> filteredItems.sortedBy { it.sizeBytes }
-        }
+                val sorted = when (sortOrder) {
+                    VaultSortOrder.NEWEST -> filteredItems.sortedByDescending { it.dateAdded }
+                    VaultSortOrder.OLDEST -> filteredItems.sortedBy { it.dateAdded }
+                    VaultSortOrder.NAME_ASC -> filteredItems.sortedBy { it.title.lowercase() }
+                    VaultSortOrder.NAME_DESC -> filteredItems.sortedByDescending { it.title.lowercase() }
+                    VaultSortOrder.SIZE_DESC -> filteredItems.sortedByDescending { it.sizeBytes }
+                    VaultSortOrder.SIZE_ASC -> filteredItems.sortedBy { it.sizeBytes }
+                }
 
-        if (currentCategory == MediaType.PHOTO) {
-            currentDisplayedPhotos = items
-        }
-
-        val displayItems = if (currentCategory == MediaType.PHOTO || currentCategory == MediaType.VIDEO) {
-            val list = mutableListOf<VaultDisplayItem>()
-            val grouped = items.groupBy { formatDateHeader(it.dateAdded, currentZoomLevel) }
-            for ((dateHeader, mediaList) in grouped) {
-                list.add(VaultDisplayItem.Header(dateHeader, mediaList.firstOrNull()?.dateAdded ?: 0L))
-                mediaList.forEach { list.add(VaultDisplayItem.Media(it)) }
+                val display = if (category == MediaType.PHOTO || category == MediaType.VIDEO) {
+                    val list = mutableListOf<VaultDisplayItem>()
+                    val grouped = sorted.groupBy { formatDateHeader(it.dateAdded, zoomLevel) }
+                    for ((dateHeader, mediaList) in grouped) {
+                        list.add(VaultDisplayItem.Header(dateHeader, mediaList.firstOrNull()?.dateAdded ?: 0L))
+                        mediaList.forEach { list.add(VaultDisplayItem.Media(it)) }
+                    }
+                    list
+                } else {
+                    sorted.map { VaultDisplayItem.Media(it) }
+                }
+                sorted to display
             }
-            list
-        } else {
-            items.map { VaultDisplayItem.Media(it) }
-        }
 
-        mediaAdapter.submitList(displayItems)
-        fastScroller.post { fastScroller.updateThumbPositionFromList() }
+            if (category == MediaType.PHOTO) {
+                currentDisplayedPhotos = items
+            }
+
+            mediaAdapter.submitList(displayItems)
+            fastScroller.post { fastScroller.updateThumbPositionFromList() }
 
         if (items.isEmpty()) {
             layoutEmptyState.visibility = View.VISIBLE
@@ -961,6 +977,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             layoutEmptyState.visibility = View.GONE
             rvMediaGrid.visibility = View.VISIBLE
+        }
         }
     }
 
@@ -1091,15 +1108,16 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            val safeFileName = CacheManager.sanitizeFileName(fileName, "upload_file")
             val uploadDir = File(cacheDir, "uploads").apply { if (!exists()) mkdirs() }
-            val tempFile = File(uploadDir, fileName)
+            val tempFile = File(uploadDir, safeFileName)
 
             contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(tempFile).use { output ->
                     input.copyTo(output)
                 }
             }
-            Pair(tempFile, fileName)
+            Pair(tempFile, safeFileName)
         } catch (e: Throwable) {
             TeleflixLogger.log("MainActivity", "copyUriToTempFile failed for uri $uri: ${e.message}", isError = true)
             null
@@ -1512,14 +1530,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun updateDuplicatesSummary() {
-            val dupes = DuplicateFinderHelper.findDuplicates(
-                TelegramRepository.photos.value,
-                TelegramRepository.videos.value,
-                TelegramRepository.audios.value,
-                TelegramRepository.files.value
-            )
-            val wasted = dupes.sumOf { it.wastedSizeBytes }
-            tvSettingsDuplicatesBadge.text = if (dupes.isNotEmpty()) "${dupes.size} • ${CacheManager.formatBytes(wasted)}" else "CLEAN"
+            lifecycleScope.launch {
+                val dupes = withContext(Dispatchers.Default) {
+                    DuplicateFinderHelper.findDuplicates(
+                        TelegramRepository.photos.value,
+                        TelegramRepository.videos.value,
+                        TelegramRepository.audios.value,
+                        TelegramRepository.files.value
+                    )
+                }
+                val wasted = dupes.sumOf { it.wastedSizeBytes }
+                tvSettingsDuplicatesBadge.text = if (dupes.isNotEmpty()) "${dupes.size} • ${CacheManager.formatBytes(wasted)}" else "CLEAN"
+            }
         }
 
         fun updateBackupSummary() {
@@ -2291,6 +2313,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        TelegramStreamingProxy.stop()
+        if (!isChangingConfigurations && !AudioPlayerManager.isPlaying.value) {
+            TelegramStreamingProxy.stop()
+        }
     }
 }

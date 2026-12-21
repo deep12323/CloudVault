@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
@@ -82,9 +83,7 @@ object DownloadManager {
                         isCompleted = isDone,
                         savePath = file.local.path
                     )
-                    val updated = _downloadTasks.value.toMutableMap()
-                    updated[fileId] = task
-                    _downloadTasks.value = updated
+                    _downloadTasks.update { it + (fileId to task) }
 
                     if (showNotification) {
                         val progressText = if (total > 0) {
@@ -113,10 +112,11 @@ object DownloadManager {
                     "CloudVault"
                 ).apply { if (!exists()) mkdirs() }
 
-                var targetFile = File(targetDir, item.title)
+                val safeTitle = CacheManager.sanitizeFileName(item.title)
+                var targetFile = File(targetDir, safeTitle)
                 if (targetFile.exists() && targetFile.length() != source.length()) {
-                    val nameWithoutExt = item.title.substringBeforeLast('.', item.title)
-                    val ext = item.title.substringAfterLast('.', "")
+                    val nameWithoutExt = safeTitle.substringBeforeLast('.', safeTitle)
+                    val ext = safeTitle.substringAfterLast('.', "")
                     val extSuffix = if (ext.isNotBlank()) ".$ext" else ""
                     targetFile = File(targetDir, "${nameWithoutExt}_${System.currentTimeMillis()}$extSuffix")
                 }

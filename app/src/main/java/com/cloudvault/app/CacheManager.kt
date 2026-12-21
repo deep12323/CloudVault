@@ -441,6 +441,69 @@ object CacheManager {
         return success
     }
 
+    fun sanitizeFileName(name: String?, fallback: String = "file"): String {
+        val base = (name ?: "")
+            .replace('\\', '/')
+            .substringAfterLast('/')
+            .replace(Regex("[\\x00-\\x1F\\x7F]"), "")
+            .trim()
+        val safe = if (base.isBlank() || base == "." || base == "..") fallback else base.replace("..", "_")
+        return safe.take(180)
+    }
+
+    suspend fun enforceRetention(context: Context) = withContext(Dispatchers.IO) {
+        val keepDays = getKeepMediaDays(context)
+        val maxMb = getMaxCacheSizeMb(context)
+        if (keepDays <= 0 && maxMb <= 0L) return@withContext
+
+        try {
+            val optimize = TdApi.OptimizeStorage().apply {
+                if (maxMb > 0L) size = maxMb * 1024L * 1024L else size = -1L
+                if (keepDays > 0) ttl = keepDays * 86400 else ttl = -1
+                count = -1
+                immunityDelay = 60
+                chatIds = longArrayOf()
+                excludeChatIds = longArrayOf()
+                chatLimit = 0
+            }
+            TelegramClient.sendRequest(optimize)
+        } catch (_: Throwable) {}
+
+        val roots = listOfNotNull(context.cacheDir, context.externalCacheDir)
+        val now = System.currentTimeMillis()
+        val maxAgeMs = if (keepDays > 0) keepDays.toLong() * 86_400_000L else Long.MAX_VALUE
+        val allFiles = mutableListOf<File>()
+        fun collect(dir: File) {
+            dir.listFiles()?.forEach { f ->
+                if (f.isDirectory) {
+                    if (!f.absolutePath.contains("tdlib_db")) collect(f)
+                } else {
+                    if (keepDays > 0 && now - f.lastModified() > maxAgeMs) {
+                        try { f.delete() } catch (_: Throwable) {}
+                    } else {
+                        allFiles.add(f)
+                    }
+                }
+            }
+        }
+        roots.forEach { if (it.exists()) collect(it) }
+
+        if (maxMb > 0L) {
+            val limitBytes = maxMb * 1024L * 1024L
+            var total = allFiles.sumOf { it.length() }
+            if (total > limitBytes) {
+                allFiles.sortBy { it.lastModified() }
+                for (f in allFiles) {
+                    if (total <= limitBytes) break
+                    val len = f.length()
+                    if (try { f.delete() } catch (_: Throwable) { false }) {
+                        total -= len
+                    }
+                }
+            }
+        }
+    }
+
     fun formatBytes(bytes: Long): String {
         if (bytes <= 0) return "0 B"
         val unit = 1024.0

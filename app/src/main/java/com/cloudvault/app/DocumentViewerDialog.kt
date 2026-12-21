@@ -96,7 +96,11 @@ object DocumentViewerDialog {
         val tvLineNumbers: TextView = view.findViewById(R.id.tvLineNumbers)
         val tvCodeContent: TextView = view.findViewById(R.id.tvCodeContent)
 
-        val wvDocWeb: WebView = view.findViewById(R.id.wvDocWeb)
+        val wvDocWeb: WebView = view.findViewById<WebView>(R.id.wvDocWeb).apply {
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.javaScriptEnabled = false
+        }
         val layoutDocLoading: LinearLayout = view.findViewById(R.id.layoutDocLoading)
         val tvDocLoadingText: TextView = view.findViewById(R.id.tvDocLoadingText)
 
@@ -362,7 +366,10 @@ object DocumentViewerDialog {
                             }
                         }
                         "epub" -> {
-                            val extractedHtml = extractEpubText(localFile)
+                            val rawHtml = extractEpubText(localFile)
+                            val extractedHtml = rawHtml
+                                .replace(Regex("(?is)<script[^>]*>.*?</script>"), "")
+                                .replace(Regex("(?i)\\son\\w+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)"), "")
                             withContext(Dispatchers.Main) {
                                 layoutDocLoading.visibility = View.GONE
                                 wvDocWeb.visibility = View.VISIBLE
@@ -452,7 +459,14 @@ object DocumentViewerDialog {
         private val screenHeight: Int
     ) : RecyclerView.Adapter<PdfPagerAdapter.PageViewHolder>() {
 
-        private val pageCache = LruCache<Int, Bitmap>(16)
+        private val maxCacheKb = (Runtime.getRuntime().maxMemory() / 1024L / 8L).toInt().coerceIn(8 * 1024, 32 * 1024)
+        private val pageCache = object : LruCache<Int, Bitmap>(maxCacheKb) {
+            override fun sizeOf(key: Int, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+        }
+
+        fun clearCache() {
+            pageCache.evictAll()
+        }
 
         class PageViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
             val ivZoomablePdfPage: ZoomableImageView = itemView.findViewById(R.id.ivZoomablePdfPage)

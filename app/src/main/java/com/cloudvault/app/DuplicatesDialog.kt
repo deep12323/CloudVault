@@ -215,7 +215,7 @@ object DuplicatesDialog {
 
             for (item in group.items) {
                 val isOldest = item == oldest
-                val dateStr = dateFormat.format(Date(item.dateAdded))
+                val dateStr = dateFormat.format(Date(item.dateAdded * 1000L))
                 val label = if (isOldest) "$dateStr  (Original)" else "$dateStr  (Duplicate)"
 
                 val rowLayout = LinearLayout(context).apply {

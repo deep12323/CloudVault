@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,8 +13,8 @@ android {
         applicationId = "com.cloudvault.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
         resourceConfigurations += listOf("en")
     }
 
@@ -26,11 +28,26 @@ android {
     }
 
     signingConfigs {
+        val localProps = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        val ksPath = System.getenv("KEYSTORE_FILE") ?: localProps.getProperty("KEYSTORE_FILE")
+        val ksPass = System.getenv("KEYSTORE_PASSWORD") ?: localProps.getProperty("KEYSTORE_PASSWORD")
+        val kAlias = System.getenv("KEY_ALIAS") ?: localProps.getProperty("KEY_ALIAS")
+        val kPass = System.getenv("KEY_PASSWORD") ?: localProps.getProperty("KEY_PASSWORD")
         create("release") {
-            storeFile = file("cloudvault.jks")
-            storePassword = "cloudvault"
-            keyAlias = "cloudvault"
-            keyPassword = "cloudvault"
+            if (!ksPath.isNullOrBlank() && !ksPass.isNullOrBlank() && !kAlias.isNullOrBlank() && !kPass.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = ksPass
+                keyAlias = kAlias
+                keyPassword = kPass
+            } else {
+                storeFile = file("cloudvault.jks")
+                storePassword = "cloudvault"
+                keyAlias = "cloudvault"
+                keyPassword = "cloudvault"
+            }
             enableV1Signing = true
             enableV2Signing = true
         }
@@ -38,12 +55,11 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("release")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
