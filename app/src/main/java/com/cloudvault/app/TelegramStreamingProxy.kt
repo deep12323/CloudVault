@@ -686,13 +686,12 @@ object TelegramStreamingProxy {
                 val safeLimit = calculateSafeTdlibLimit(alignedOffset, totalSize, prefetchSizeMb, chunkSize)
 
                 if (activeDownloadEnd < 0L || offset >= activeDownloadEnd - maxOf(CHUNK_SIZE.toLong(), safeLimit / 4)) {
-                    val isFirstTrigger = activeDownloadEnd < 0L
-                    triggerTdlibDownload(fileId, alignedOffset, safeLimit, force = isFirstTrigger)
+                    triggerTdlibDownload(fileId, alignedOffset, safeLimit, force = false)
                     activeDownloadEnd = if (safeLimit == 0L) totalSize else alignedOffset + safeLimit
                     activeDownloadWindows[fileId] = Pair(alignedOffset, activeDownloadEnd)
                 }
 
-                val bytes = downloadChunk(fileId, offset, chunkSize, m)
+                val bytes = downloadChunk(fileId, offset, chunkSize, m, allowPartial = true)
                 if (bytes == null || bytes.isEmpty()) {
                     if (m.exitReason == "completed") {
                         m.exitReason = "read_timeout_or_empty"
@@ -1711,7 +1710,8 @@ object TelegramStreamingProxy {
         fileId: Int,
         offset: Long,
         limit: Int,
-        metrics: StreamMetrics? = null
+        metrics: StreamMetrics? = null,
+        allowPartial: Boolean = false
     ): ByteArray? {
         var activeFileId = resolveFileId(fileId)
         if (metrics != null && metrics.requestType != "seek_probe") {
@@ -1723,195 +1723,264 @@ object TelegramStreamingProxy {
             }
         }
         val chunkStartMs = System.currentTimeMillis()
-        val timeoutMs = if (metrics?.requestType == "seek_probe") 10_000L else DOWNLOAD_TIMEOUT_MS
+        val isSeekProbe = metrics?.requestType == "seek_probe"
+        val noProgressTimeoutMs = if (isSeekProbe) 10_000L else 35_000L
+        val maxTotalMs = if (isSeekProbe) 12_000L else 90_000L
         var isFileNotFound = false
-        val dataBytes = withTimeoutOrNull(timeoutMs) {
-            var attempts = 0
-            var consecutiveGetFileErrors = 0
-            while (attempts < 2000 && running) {
-                activeFileId = resolveFileId(activeFileId)
-                if (metrics != null && metrics.requestType != "seek_probe") {
-                    val latestReqId = latestActiveStreamReqId[activeFileId]
-                    if (latestReqId != null && latestReqId != metrics.reqId) {
-                        TeleflixLogger.log(TAG, "downloadChunk loop: reqId=${metrics.reqId} for fileId=$activeFileId superseded by $latestReqId")
-                        metrics.exitReason = "superseded"
-                        return@withTimeoutOrNull null
-                    }
+        var lastObservedBytes = -1L
+        var lastProgressMs = chunkStartMs
+        var lastStallResetMs = chunkStartMs
+        var stallResets = 0
+        var readLimit = limit.toLong()
+        var dataBytes: ByteArray? = null
+
+        var attempts = 0
+        var consecutiveGetFileErrors = 0
+        while (attempts < 2000 && running) {
+            val now = System.currentTimeMillis()
+            if (now - chunkStartMs >= maxTotalMs || now - lastProgressMs >= noProgressTimeoutMs) {
+                break
+            }
+            activeFileId = resolveFileId(activeFileId)
+            if (metrics != null && !isSeekProbe) {
+                val latestReqId = latestActiveStreamReqId[activeFileId]
+                if (latestReqId != null && latestReqId != metrics.reqId) {
+                    TeleflixLogger.log(TAG, "downloadChunk loop: reqId=${metrics.reqId} for fileId=$activeFileId superseded by $latestReqId")
+                    metrics.exitReason = "superseded"
+                    return null
                 }
-                val readRes = try {
-                    val lockStart = System.currentTimeMillis()
-                    getFileMutex(activeFileId).withLock {
-                        val waitMs = System.currentTimeMillis() - lockStart
-                        metrics?.totalQueueWaitMs = (metrics?.totalQueueWaitMs ?: 0L) + waitMs
-                        TelegramClient.sendRequest(
-                            TdApi.ReadFilePart(activeFileId, offset, limit.toLong())
-                        )
-                    }
-                } catch (e: Exception) {
-                    null
+            }
+            val readRes = try {
+                val lockStart = System.currentTimeMillis()
+                getFileMutex(activeFileId).withLock {
+                    val waitMs = System.currentTimeMillis() - lockStart
+                    metrics?.totalQueueWaitMs = (metrics?.totalQueueWaitMs ?: 0L) + waitMs
+                    TelegramClient.sendRequest(
+                        TdApi.ReadFilePart(activeFileId, offset, readLimit)
+                    )
                 }
-                
-                if (readRes is TdApi.Data && readRes.data.isNotEmpty()) {
-                    val tdlibMs = System.currentTimeMillis() - chunkStartMs
-                    metrics?.chunksOk = (metrics?.chunksOk ?: 0) + 1
-                    val count = metrics?.chunksOk ?: 1
-                    if (tdlibMs > 500L || count % 5 == 0 || count == 1) {
-                        TeleflixLogger.log(TAG, "[TDLib] chunk #$count fileId=$activeFileId offset=$offset size=${readRes.data.size} tdlibMs=$tdlibMs status=ok")
-                    }
-                    return@withTimeoutOrNull readRes.data
-                } else if (readRes is TdApi.Error && (attempts == 0 || attempts % 100 == 0)) {
-                    TeleflixLogger.log(TAG, "[TDLib ReadFilePart Error] fileId=$activeFileId offset=$offset: code=${readRes.code} msg=${readRes.message}", isError = true)
+            } catch (e: Exception) {
+                if (attempts == 0 || attempts % 100 == 0) {
+                    TeleflixLogger.log(TAG, "[TDLib ReadFilePart] fileId=$activeFileId offset=$offset limit=$readLimit: ${e.message}")
                 }
-                
-                val file = try {
-                    val res = TelegramClient.sendRequest(TdApi.GetFile(activeFileId)) as? TdApi.File
-                    if (res != null) consecutiveGetFileErrors = 0
-                    res
-                } catch (e: Exception) {
-                    val msg = e.message ?: ""
-                    val isNotFoundErr = msg.contains("File not found", ignoreCase = true) || msg.contains("400", ignoreCase = true)
-                    if (isNotFoundErr) {
-                        val refreshed = refreshFileId(activeFileId)
-                        if (refreshed != null && refreshed != 0) {
-                            activeFileId = refreshed
-                            consecutiveGetFileErrors = 0
-                        } else {
-                            consecutiveGetFileErrors++
-                        }
+                null
+            }
+
+            if (readRes is TdApi.Data && readRes.data.isNotEmpty()) {
+                val tdlibMs = System.currentTimeMillis() - chunkStartMs
+                metrics?.chunksOk = (metrics?.chunksOk ?: 0) + 1
+                val count = metrics?.chunksOk ?: 1
+                if (tdlibMs > 500L || count % 5 == 0 || count == 1) {
+                    TeleflixLogger.log(TAG, "[TDLib] chunk #$count fileId=$activeFileId offset=$offset size=${readRes.data.size} tdlibMs=$tdlibMs status=ok")
+                }
+                dataBytes = readRes.data
+                break
+            }
+
+            val file = try {
+                val res = TelegramClient.sendRequest(TdApi.GetFile(activeFileId)) as? TdApi.File
+                if (res != null) consecutiveGetFileErrors = 0
+                res
+            } catch (e: Exception) {
+                val msg = e.message ?: ""
+                val isNotFoundErr = msg.contains("File not found", ignoreCase = true) || msg.contains("400", ignoreCase = true)
+                if (isNotFoundErr) {
+                    val refreshed = refreshFileId(activeFileId)
+                    if (refreshed != null && refreshed != 0) {
+                        activeFileId = refreshed
+                        consecutiveGetFileErrors = 0
                     } else {
                         consecutiveGetFileErrors++
                     }
-                    null
+                } else {
+                    consecutiveGetFileErrors++
                 }
+                null
+            }
 
-                val fileMsgRef = fileToMessageMap[activeFileId] ?: fileToMessageMap[fileId]
-                if (consecutiveGetFileErrors >= 3 && fileMsgRef == null) {
-                    TeleflixLogger.log(TAG, "fileId=$activeFileId invalid or not found in TDLib and no message reference available, failing fast", isError = true)
-                    isFileNotFound = true
-                    if (metrics != null) {
-                        metrics.exitReason = "file_not_found"
-                    }
-                    return@withTimeoutOrNull null
+            val fileMsgRef = fileToMessageMap[activeFileId] ?: fileToMessageMap[fileId]
+            if (consecutiveGetFileErrors >= 3 && fileMsgRef == null) {
+                TeleflixLogger.log(TAG, "fileId=$activeFileId invalid or not found in TDLib and no message reference available, failing fast", isError = true)
+                isFileNotFound = true
+                if (metrics != null) {
+                    metrics.exitReason = "file_not_found"
                 }
+                return null
+            }
 
-                if (consecutiveGetFileErrors >= 200 && attempts >= 200) {
-                    TeleflixLogger.log(TAG, "fileId=$activeFileId invalid or not found in TDLib after ${attempts + 1} attempts, failing fast", isError = true)
-                    isFileNotFound = true
-                    if (metrics != null) {
-                        metrics.exitReason = "file_not_found"
-                    }
-                    return@withTimeoutOrNull null
+            if (consecutiveGetFileErrors >= 200 && attempts >= 200) {
+                TeleflixLogger.log(TAG, "fileId=$activeFileId invalid or not found in TDLib after ${attempts + 1} attempts, failing fast", isError = true)
+                isFileNotFound = true
+                if (metrics != null) {
+                    metrics.exitReason = "file_not_found"
                 }
+                return null
+            }
 
-                val isCompleted = file?.local?.isDownloadingCompleted == true
-                val localPath = file?.local?.path
-                val diskFile = if (!localPath.isNullOrBlank()) java.io.File(localPath) else null
+            val local = file?.local
+            val isCompleted = local?.isDownloadingCompleted == true
+            val localPath = local?.path
+            val diskFile = if (!localPath.isNullOrBlank()) java.io.File(localPath) else null
 
-                if (isCompleted && diskFile != null && diskFile.exists() && diskFile.isFile && diskFile.canRead()) {
-                    try {
-                        java.io.RandomAccessFile(diskFile, "r").use { raf ->
-                            val fileLen = raf.length()
-                            if (offset < fileLen) {
-                                raf.seek(offset)
-                                val toRead = minOf(limit.toLong(), fileLen - offset).toInt()
-                                val buffer = ByteArray(toRead)
-                                val bytesRead = raf.read(buffer, 0, toRead)
-                                if (bytesRead > 0) {
-                                    val diskMs = System.currentTimeMillis() - chunkStartMs
-                                    metrics?.chunksOk = (metrics?.chunksOk ?: 0) + 1
-                                    val count = metrics?.chunksOk ?: 1
-                                    if (diskMs > 500L || count % 5 == 0 || count == 1) {
-                                        TeleflixLogger.log(TAG, "[DiskRead] chunk #$count fileId=$activeFileId offset=$offset size=$bytesRead diskMs=$diskMs status=ok")
-                                    }
-                                    val result = if (bytesRead == toRead) buffer else buffer.copyOf(bytesRead)
-                                    return@withTimeoutOrNull result
+            if (isCompleted && diskFile != null && diskFile.exists() && diskFile.isFile && diskFile.canRead()) {
+                try {
+                    java.io.RandomAccessFile(diskFile, "r").use { raf ->
+                        val fileLen = raf.length()
+                        if (offset < fileLen) {
+                            raf.seek(offset)
+                            val toRead = minOf(limit.toLong(), fileLen - offset).toInt()
+                            val buffer = ByteArray(toRead)
+                            val bytesRead = raf.read(buffer, 0, toRead)
+                            if (bytesRead > 0) {
+                                val diskMs = System.currentTimeMillis() - chunkStartMs
+                                metrics?.chunksOk = (metrics?.chunksOk ?: 0) + 1
+                                val count = metrics?.chunksOk ?: 1
+                                if (diskMs > 500L || count % 5 == 0 || count == 1) {
+                                    TeleflixLogger.log(TAG, "[DiskRead] chunk #$count fileId=$activeFileId offset=$offset size=$bytesRead diskMs=$diskMs status=ok")
                                 }
+                                dataBytes = if (bytesRead == toRead) buffer else buffer.copyOf(bytesRead)
                             }
                         }
-                    } catch (e: Exception) {
-                        TeleflixLogger.log(TAG, "Direct disk read failed for fileId=$activeFileId path=$localPath: ${e.message}", isError = true)
                     }
-                } else if (isCompleted && (diskFile == null || !diskFile.exists())) {
-                    TeleflixLogger.log(TAG, "fileId=$activeFileId marked completed in TDLib but missing on disk ($localPath). Resetting TDLib via DeleteFile to force cloud re-download...", isError = true)
-                    runCatching { TelegramClient.sendRequest(TdApi.DeleteFile(activeFileId)) }
-                    if (activeFileId != fileId) {
-                        runCatching { TelegramClient.sendRequest(TdApi.DeleteFile(fileId)) }
+                } catch (e: Exception) {
+                    TeleflixLogger.log(TAG, "Direct disk read failed for fileId=$activeFileId path=$localPath: ${e.message}", isError = true)
+                }
+                if (dataBytes != null) break
+            } else if (isCompleted && (diskFile == null || !diskFile.exists())) {
+                TeleflixLogger.log(TAG, "fileId=$activeFileId marked completed in TDLib but missing on disk ($localPath). Resetting TDLib via DeleteFile to force cloud re-download...", isError = true)
+                runCatching { TelegramClient.sendRequest(TdApi.DeleteFile(activeFileId)) }
+                if (activeFileId != fileId) {
+                    runCatching { TelegramClient.sendRequest(TdApi.DeleteFile(fileId)) }
+                }
+                lastDownloadRequestOffset.remove(activeFileId)
+                lastDownloadRequestTime.remove(activeFileId)
+                lastDownloadRequestOffset.remove(fileId)
+                lastDownloadRequestTime.remove(fileId)
+                val refreshed = refreshFileId(activeFileId, force = true)
+                if (refreshed != null && refreshed != 0) {
+                    activeFileId = refreshed
+                }
+                val fileInfo = getFileInfo(activeFileId)
+                val totalSize = fileInfo?.second?.takeIf { it > 0 } ?: fileInfo?.third?.takeIf { it > 0 } ?: 0L
+                val alignedOffset = offset - (offset % (1024 * 1024))
+                val safeLimit = calculateSafeTdlibLimit(alignedOffset, totalSize, prefetchSizeMb, limit)
+                triggerTdlibDownload(activeFileId, alignedOffset, safeLimit, force = true)
+            }
+
+            // Track actual download progress so we never abort an active, progressing TDLib download.
+            val contiguousEnd = if (local != null && offset >= local.downloadOffset && local.downloadedPrefixSize > 0L) {
+                local.downloadOffset + local.downloadedPrefixSize
+            } else 0L
+            val progressBytes = if (local != null) maxOf(local.downloadedSize, contiguousEnd) else 0L
+            if (progressBytes > lastObservedBytes) {
+                lastObservedBytes = progressBytes
+                lastProgressMs = now
+            }
+
+            // When streaming sequentially, serve any contiguous bytes >= 16 KB immediately instead of
+            // forcing the player to wait for the full 512 KB chunk on slower connections.
+            if (allowPartial && file != null && contiguousEnd > offset) {
+                val available = contiguousEnd - offset
+                val totalKnown = maxOf(file.size, file.expectedSize)
+                val hitsEof = totalKnown > 0L && offset + available >= totalKnown
+                if (available >= 16L * 1024L || hitsEof) {
+                    readLimit = minOf(limit.toLong(), available)
+                    if (readLimit < limit.toLong()) {
+                        // Retry immediately with the smaller ready slice before sleeping
+                        val sliceRes = try {
+                            getFileMutex(activeFileId).withLock {
+                                TelegramClient.sendRequest(TdApi.ReadFilePart(activeFileId, offset, readLimit))
+                            }
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (sliceRes is TdApi.Data && sliceRes.data.isNotEmpty()) {
+                            val tdlibMs = System.currentTimeMillis() - chunkStartMs
+                            metrics?.chunksOk = (metrics?.chunksOk ?: 0) + 1
+                            val count = metrics?.chunksOk ?: 1
+                            if (tdlibMs > 500L || count % 5 == 0 || count == 1) {
+                                TeleflixLogger.log(TAG, "[TDLib] chunk #$count fileId=$activeFileId offset=$offset size=${sliceRes.data.size} tdlibMs=$tdlibMs status=ok(partial)")
+                            }
+                            dataBytes = sliceRes.data
+                            break
+                        }
+                    }
+                }
+            }
+
+            val isDownloading = local?.isDownloadingActive == true
+
+            // Pre-warm / refresh message if TDLib is not actively downloading
+            if ((attempts == 0 || !isDownloading) && fileMsgRef != null) {
+                val refreshed = refreshFileId(activeFileId)
+                if (refreshed != null && refreshed != 0) {
+                    activeFileId = refreshed
+                }
+            }
+
+            // Only reset & cancel TDLib after 18s with ZERO byte progress (never every 5.5s mid-flight),
+            // and cap resets so slow/high-latency DCs can finish connecting and downloading.
+            val currentWindow = activeDownloadWindows[activeFileId] ?: activeDownloadWindows[fileId]
+            val isOutsideWindow = currentWindow == null || offset < currentWindow.first || offset >= currentWindow.second
+            val isReallyStalled = (now - lastProgressMs) >= 18_000L && (now - lastStallResetMs) >= 18_000L && stallResets < 2
+
+            if (!isDownloading || isReallyStalled || (attempts == 0 && isOutsideWindow)) {
+                metrics?.chunksRetried = (metrics?.chunksRetried ?: 0) + 1
+                val fileInfo = getFileInfo(activeFileId)
+                val totalSize = fileInfo?.second?.takeIf { it > 0 } ?: fileInfo?.third?.takeIf { it > 0 } ?: 0L
+                val alignedOffset = offset - (offset % (1024 * 1024))
+                val safeLimit = calculateSafeTdlibLimit(alignedOffset, totalSize, prefetchSizeMb, limit)
+
+                if (isReallyStalled) {
+                    stallResets++
+                    lastStallResetMs = now
+                    TeleflixLogger.log(
+                        TAG,
+                        "downloadChunk stall reset #$stallResets for fileId=$activeFileId offset=$offset " +
+                            "(active=$isDownloading dlOff=${local?.downloadOffset} prefix=${local?.downloadedPrefixSize} " +
+                            "dlSize=${local?.downloadedSize} canDl=${local?.canBeDownloaded}). Refreshing message & restarting..."
+                    )
+                    val refreshed = refreshFileId(activeFileId, force = true)
+                    if (refreshed != null && refreshed != 0) {
+                        activeFileId = refreshed
+                    }
+                    if (!DownloadManager.isFileIdActive(activeFileId)) {
+                        runCatching { TelegramClient.sendRequest(TdApi.CancelDownloadFile(activeFileId, false)) }
+                        if (activeFileId != fileId) {
+                            runCatching { TelegramClient.sendRequest(TdApi.CancelDownloadFile(fileId, false)) }
+                        }
                     }
                     lastDownloadRequestOffset.remove(activeFileId)
                     lastDownloadRequestTime.remove(activeFileId)
                     lastDownloadRequestOffset.remove(fileId)
                     lastDownloadRequestTime.remove(fileId)
-                    val refreshed = refreshFileId(activeFileId, force = true)
-                    if (refreshed != null && refreshed != 0) {
-                        activeFileId = refreshed
-                    }
-                    val fileInfo = getFileInfo(activeFileId)
-                    val totalSize = fileInfo?.second?.takeIf { it > 0 } ?: fileInfo?.third?.takeIf { it > 0 } ?: 0L
-                    val alignedOffset = offset - (offset % (1024 * 1024))
-                    val safeLimit = calculateSafeTdlibLimit(alignedOffset, totalSize, prefetchSizeMb, limit)
-                    triggerTdlibDownload(activeFileId, alignedOffset, safeLimit, force = true)
                 }
 
-                // Check if download is active
-                val isDownloading = file?.local?.isDownloadingActive == true
+                val forceRequest = isReallyStalled
+                triggerTdlibDownload(activeFileId, alignedOffset, safeLimit, force = forceRequest)
 
-                // Pre-warm / refresh message if TDLib is not actively downloading
-                if ((attempts == 0 || !isDownloading) && fileMsgRef != null) {
-                    val refreshed = refreshFileId(activeFileId)
-                    if (refreshed != null && refreshed != 0) {
-                        activeFileId = refreshed
-                    }
-                }
-
-                // Re-trigger DownloadFile only when not actively downloading, stalled (>5s without data),
-                // or when attempt 0 falls outside the active download window (avoids duplicate force triggers).
-                val currentWindow = activeDownloadWindows[activeFileId] ?: activeDownloadWindows[fileId]
-                val isOutsideWindow = currentWindow == null || offset < currentWindow.first || offset >= currentWindow.second
-                val isStalled = attempts >= 100 && attempts % 100 == 0
-                if (!isDownloading || isStalled || (attempts == 0 && isOutsideWindow)) {
-                    metrics?.chunksRetried = (metrics?.chunksRetried ?: 0) + 1
-                    val fileInfo = getFileInfo(activeFileId)
-                    val totalSize = fileInfo?.second?.takeIf { it > 0 } ?: fileInfo?.third?.takeIf { it > 0 } ?: 0L
-                    val alignedOffset = offset - (offset % (1024 * 1024))
-                    val safeLimit = calculateSafeTdlibLimit(alignedOffset, totalSize, prefetchSizeMb, limit)
-
-                    // A real stall is when ReadFilePart gets no data for >5 seconds (attempts >= 100 with 50ms polling = ~5s)
-                    if (isStalled) {
-                        TeleflixLogger.log(TAG, "downloadChunk stall check for fileId=$activeFileId offset=$offset at attempt $attempts. Resetting TDLib stream & refreshing message location...")
-                        val refreshed = refreshFileId(activeFileId, force = true)
-                        if (refreshed != null && refreshed != 0) {
-                            activeFileId = refreshed
-                        }
-                        if (!DownloadManager.isFileIdActive(activeFileId)) {
-                            runCatching { TelegramClient.sendRequest(TdApi.CancelDownloadFile(activeFileId, false)) }
-                            if (activeFileId != fileId) {
-                                runCatching { TelegramClient.sendRequest(TdApi.CancelDownloadFile(fileId, false)) }
-                            }
-                        }
-                        lastDownloadRequestOffset.remove(activeFileId)
-                        lastDownloadRequestTime.remove(activeFileId)
-                        lastDownloadRequestOffset.remove(fileId)
-                        lastDownloadRequestTime.remove(fileId)
-                    }
-
-                    val forceRequest = (isStalled || !isDownloading || isOutsideWindow)
-                    triggerTdlibDownload(activeFileId, alignedOffset, safeLimit, force = forceRequest)
-
-                    val winEnd = if (safeLimit == 0L) Long.MAX_VALUE else alignedOffset + safeLimit
-                    activeDownloadWindows[activeFileId] = Pair(alignedOffset, winEnd)
-                }
-                
-                delay(50L)
-                attempts++
+                val winEnd = if (safeLimit == 0L) Long.MAX_VALUE else alignedOffset + safeLimit
+                activeDownloadWindows[activeFileId] = Pair(alignedOffset, winEnd)
+            } else if (attempts > 0 && attempts % 200 == 0) {
+                TeleflixLogger.log(
+                    TAG,
+                    "downloadChunk waiting fileId=$activeFileId offset=$offset attempt=$attempts " +
+                        "(active=$isDownloading dlOff=${local?.downloadOffset} prefix=${local?.downloadedPrefixSize} " +
+                        "dlSize=${local?.downloadedSize} idleMs=${now - lastProgressMs})"
+                )
             }
-            null
+
+            delay(50L)
+            attempts++
         }
+
         if (dataBytes == null && metrics?.exitReason != "superseded") {
             if (metrics?.exitReason == "file_not_found" || isFileNotFound) {
                 TeleflixLogger.log(TAG, "downloadChunk FAILED: fileId=$activeFileId invalid or not found in TDLib (offset=$offset, limit=$limit)", isError = true)
             } else {
+                val idleMs = System.currentTimeMillis() - lastProgressMs
                 metrics?.chunksTimedOut = (metrics?.chunksTimedOut ?: 0) + 1
-                TeleflixLogger.log(TAG, "downloadChunk TIMEOUT: fileId=$activeFileId offset=$offset limit=$limit after ${timeoutMs}ms", isError = true)
+                TeleflixLogger.log(TAG, "downloadChunk TIMEOUT: fileId=$activeFileId offset=$offset limit=$limit idleMs=$idleMs totalMs=${System.currentTimeMillis() - chunkStartMs}", isError = true)
             }
         }
         return dataBytes

@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p release-apks
           VERSION=$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-          VERSION="${VERSION:-1.0.4}"
+          VERSION="${VERSION:-1.0.5}"
           
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "release-apks/CloudVault-v${VERSION}-arm64-v8a.apk" || true
           cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk "release-apks/CloudVault-v${VERSION}-armeabi-v7a.apk" || true
@@ -73,11 +73,11 @@ jobs:
 
             ### What's New in v${{ steps.prepare_apks.outputs.version }}
 
-            - **Audio Player Playback Fix**: Stopped thumbnail loading from opening full `/file/` streaming requests while scrolling or playing, which previously cancelled active playback, choked TDLib, and caused `MediaPlayer error: what=1 extra=-2147483648`
-            - **Album Art Deduplication & Caching**: Added in-flight request deduplication, TTL negative caching, lower TDLib thumbnail priority, local-only embedded artwork extraction, and view-holder tagging in the audio list and queue
-            - **Streaming Proxy Stability**: Removed duplicate `DownloadFile` force triggers on stream start, serialized 5s grace-period cancellation jobs, guarded stale `MediaPlayer` callbacks, and fixed double-counted chunk metrics
-            - **Security & Hardening**: Restricted local streaming proxy to loopback with token auth, scoped cleartext HTTP to localhost via `network_security_config.xml`, disabled Android backup, hardened WebView/EPUB viewer, and sanitized download/backup filenames
-            - **Stability & Performance**: Moved list filtering/sorting off the main thread, enforced cache retention policy, fixed upload/audio notification ID collision, prevented stale VLC sleep timer callbacks, and fixed potential resource leaks
+            - **Fixed Premature Song Skipping**: Guarded `MediaPlayer.onCompletion()` so truncated or dropped HTTP streams pause cleanly instead of auto-skipping to the next track
+            - **Fixed 5.5s TDLib Download Resets**: Replaced hard 5.5s stall cancellations and 30s chunk timeouts with progress-aware detection (18s zero-progress reset threshold, max 2 resets; 35s no-progress / 90s cap) so slower Telegram DCs can finish downloading uninterrupted
+            - **Faster Audio Startup**: Enabled immediate partial contiguous reads (`>= 16 KB`) on sequential streams so playback starts without waiting for a full 512 KB block
+            - **Reduced Reconnect Spam**: Stopped forcing `DownloadFile` on every `MediaPlayer` reconnect retry so TDLib's rate limit protects active downloads
+            - **Better Diagnostics**: Logged `ReadFilePart` errors and TDLib `local` download state (`active`, `dlOff`, `prefix`, `dlSize`, `canDl`) during stalls/waits
           files: release-apks/*.apk
           draft: false
           prerelease: false

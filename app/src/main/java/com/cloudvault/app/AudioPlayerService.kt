@@ -289,6 +289,25 @@ class AudioPlayerService : Service(), MediaPlayer.OnPreparedListener,
 
     override fun onCompletion(mp: MediaPlayer?) {
         if (mp != null && mp !== mediaPlayer) return
+        val pos = runCatching { mp?.currentPosition?.toLong() ?: 0L }.getOrDefault(0L)
+        val dur = runCatching { mp?.duration?.toLong() ?: 0L }.getOrDefault(0L).takeIf { it > 0L } ?: currentDurationMs
+        // Android's MediaPlayer can fire onCompletion instead of onError when a streaming HTTP socket
+        // drops or times out mid-track. Never auto-skip to the next song on a truncated/premature EOF.
+        val isPremature = !isPrepared ||
+            (dur > 10_000L && pos < dur - 5_000L) ||
+            (dur <= 0L && pos < 5_000L)
+        if (isPremature) {
+            TeleflixLogger.log(
+                "AudioPlayerService",
+                "Premature onCompletion for fileId=$currentFileId at ${pos}ms/${dur}ms (prepared=$isPrepared) — suppressing auto-next",
+                isError = true
+            )
+            handler.removeCallbacks(progressRunnable)
+            AudioPlayerManager.updateState(playing = false, buffering = false, positionMs = pos, durationMs = dur)
+            updatePlaybackState()
+            startForeground(NOTIFICATION_ID, buildNotification(isPlaying = false, isBuffering = false))
+            return
+        }
         if (AudioPlayerManager.isRepeat.value) {
             seekAudio(0L)
             mp?.start()
